@@ -1,6 +1,10 @@
 # Environment
 .env
+.env.local
+.env.*.local
 .venv/
+venv/
+env/
 
 # DeepEval cache
 .deepeval/
@@ -8,24 +12,43 @@
 # Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+*.egg
+.pytest_cache/
 
 # Generated data (can be re-generated)
 data/response_cache.json
+eval_results.json
 
 # Database
 *.db
+*.db-journal
+*.sqlite3
 
 # IDE
 .idea/
 .vscode/
+*.swp
+*.swo
+*~
 
 # Frontend
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/.cache/
 
 # Dev script PID/log files
 .pids/
 
 # OS
 .DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
