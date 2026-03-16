@@ -1,0 +1,230 @@
+"""Evaluations router — run evals, list results, check drift, track progress."""
+
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from sqlmodel import Session, select
+
+from backend.app.config import settings
+from backend.app.database import engine, get_session
+from backend.app.deps.auth import get_current_user
+from backend.app.deps.rbac import require_role
+from backend.app.models.user import User
+from backend.app.models.service import Service
+from backend.app.models.eval_result import EvalResult, EvalResultRead
+from backend.app.models.eval_run import EvalRun, EvalRunRead, EvalQuestionResult
+from backend.app.llm.client import check_health
+from backend.app.services.eval_harness import run_evaluation_incremental
+
+router = APIRouter(prefix="/api/services/{service_id}/evaluations", tags=["evaluations"])
+
+
+@router.get("/", response_model=list[EvalResultRead])
+def list_evaluations(
+    service_id: int,
+    limit: int = Query(default=50, le=100),
+    offset: int = Query(default=0, ge=0),
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """List evaluation results for a service (M5: pagination)."""
+    results = session.exec(
+        select(EvalResult)
+        .where(EvalResult.service_id == service_id)
+        .order_by(EvalResult.timestamp.desc())  # type: ignore[union-attr]
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return results
+
+
+def _run_eval_background(run_id: int, model: str | None, skip_indices: set[int] | None = None) -> None:
+    """Wrapper for background task — catches exceptions and marks run as failed."""
+    try:
+        run_evaluation_incremental(run_id=run_id, model=model, skip_indices=skip_indices)
+    except Exception as e:
+        with Session(engine) as session:
+            run = session.get(EvalRun, run_id)
+            if run and run.status not in ("completed", "cancelled"):
+                run.status = "failed"
+                run.error_message = str(e)[:500]
+                session.commit()
+
+
+@router.post("/run", status_code=202)
+def run_evaluation(
+    service_id: int,
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+    _: None = Depends(require_role(["admin", "maintainer"])),
+):
+    """Launch evaluation in background. Returns 202 with run_id for polling."""
+    service = session.get(Service, service_id)
+    if not service or service.is_deleted:
+        raise HTTPException(status_code=404, detail="Service not found")
+
+    # Pre-flight: verify LLM is reachable before queuing work
+    health = check_health(model=service.model_name)
+    if not health["healthy"]:
+        raise HTTPException(status_code=503, detail=f"LLM unavailable: {health['detail']}")
+
+    # Prevent duplicate runs
+    active = session.exec(
+        select(EvalRun)
+        .where(EvalRun.service_id == service_id)
+        .where(EvalRun.status.in_(["pending", "running"]))  # type: ignore[union-attr]
+    ).first()
+    if active:
+        raise HTTPException(status_code=409, detail="Evaluation already in progress")
+
+    run = EvalRun(
+        service_id=service_id,
+        status="pending",
+        triggered_by="manual",
+        started_at=datetime.now(timezone.utc),
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+
+    background_tasks.add_task(_run_eval_background, run.id, service.model_name)
+    return {"run_id": run.id, "status": "pending"}
+
+
+@router.get("/runs/active", response_model=EvalRunRead | None)
+def get_active_run(
+    service_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Get the currently active evaluation run for a service, if any."""
+    run = session.exec(
+        select(EvalRun)
+        .where(EvalRun.service_id == service_id)
+        .where(EvalRun.status.in_(["pending", "running"]))  # type: ignore[union-attr]
+    ).first()
+    return run
+
+
+@router.get("/runs/{run_id}/status", response_model=EvalRunRead)
+def get_run_status(
+    service_id: int,
+    run_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Poll evaluation run progress."""
+    run = session.get(EvalRun, run_id)
+    if not run or run.service_id != service_id:
+        raise HTTPException(status_code=404, detail="Run not found")
+    return run
+
+
+@router.post("/runs/{run_id}/cancel")
+def cancel_run(
+    service_id: int,
+    run_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+    _: None = Depends(require_role(["admin", "maintainer"])),
+):
+    """Cancel an in-progress evaluation run."""
+    run = session.get(EvalRun, run_id)
+    if not run or run.service_id != service_id:
+        raise HTTPException(status_code=404, detail="Run not found")
+    if run.status not in ("pending", "running"):
+        raise HTTPException(status_code=400, detail=f"Cannot cancel run with status '{run.status}'")
+
+    run.status = "cancelled"
+    session.commit()
+    return {"run_id": run_id, "status": "cancelled"}
+
+
+@router.post("/runs/{run_id}/resume", status_code=202)
+def resume_run(
+    service_id: int,
+    run_id: int,
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+    _: None = Depends(require_role(["admin", "maintainer"])),
+):
+    """Resume an interrupted or cancelled evaluation run."""
+    run = session.get(EvalRun, run_id)
+    if not run or run.service_id != service_id:
+        raise HTTPException(status_code=404, detail="Run not found")
+    if run.status in ("running", "pending"):
+        raise HTTPException(status_code=409, detail="Run is already in progress")
+    if run.status == "completed":
+        raise HTTPException(status_code=400, detail="Run already completed")
+
+    # Find already-completed question indices
+    existing = session.exec(
+        select(EvalQuestionResult.question_index)
+        .where(EvalQuestionResult.run_id == run_id)
+    ).all()
+    skip_indices = set(existing)
+
+    if len(skip_indices) >= (run.total_questions or 23):
+        raise HTTPException(status_code=400, detail="All questions already completed")
+
+    service = session.get(Service, service_id)
+    model = service.model_name if service else None
+
+    # Pre-flight: verify LLM is reachable before resuming
+    health = check_health(model=model)
+    if not health["healthy"]:
+        raise HTTPException(status_code=503, detail=f"LLM unavailable: {health['detail']}")
+
+    run.status = "pending"
+    run.error_message = None
+    session.commit()
+
+    background_tasks.add_task(_run_eval_background, run.id, model, skip_indices)
+    return {"run_id": run_id, "status": "resuming", "skipping": len(skip_indices)}
+
+
+@router.get("/runs", response_model=list[EvalRunRead])
+def list_runs(
+    service_id: int,
+    limit: int = Query(default=10, le=50),
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """List recent evaluation runs for a service."""
+    runs = session.exec(
+        select(EvalRun)
+        .where(EvalRun.service_id == service_id)
+        .order_by(EvalRun.created_at.desc())  # type: ignore[union-attr]
+        .limit(limit)
+    ).all()
+    return runs
+
+
+@router.get("/drift")
+def get_drift_status(
+    service_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Get current drift status for a service based on latest eval."""
+    latest = session.exec(
+        select(EvalResult)
+        .where(EvalResult.service_id == service_id)
+        .order_by(EvalResult.timestamp.desc())  # type: ignore[union-attr]
+    ).first()
+
+    if not latest:
+        return {"drift_detected": False, "last_eval": None, "message": "No evaluations yet"}
+
+    return {
+        "drift_detected": latest.drift_flag,
+        "last_eval": {
+            "id": latest.id,
+            "eval_type": latest.eval_type,
+            "score": latest.score,
+            "timestamp": latest.timestamp.isoformat(),
+        },
+        "threshold": settings.EVAL_DRIFT_THRESHOLD,
+    }

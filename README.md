@@ -1,0 +1,110 @@
+# AI Operations Control Room
+
+A 4-module web application for monitoring, evaluating, triaging, and governing an AI customer service chatbot. Built for ARTI-409-A (AI Management & Maintenance).
+
+## Architecture
+
+```
+React 19 (Vite + TanStack Router)  →  FastAPI  →  SQLite
+                                         ↓
+                                    Ollama (qwen3.5:4b)
+```
+
+- **Frontend**: React 19, Vite, TanStack Router/Query, shadcn/ui, Zustand
+- **Backend**: FastAPI, SQLModel, JWT auth, APScheduler
+- **LLM**: Ollama local mode (qwen3.5:4b) via OpenAI-compatible API
+- **Database**: SQLite (single file, no external server)
+
+## Modules
+
+1. **Service Registry** — Register and manage AI services, test LLM connections
+2. **Monitoring Dashboard** — Real-time metrics (latency, error rate, quality score, containment rate), drift detection, on-demand evaluations
+3. **Incident Triage** — Create incidents, 7-item troubleshooting checklist, LLM-generated summaries with human-in-the-loop approval
+4. **Governance & Compliance** — Audit log, data policy documentation, compliance evidence export
+
+## Prerequisites
+
+- Python 3.11+
+- Node.js 20+ and pnpm
+- [Ollama](https://ollama.ai) with `qwen3.5:4b` model
+
+```bash
+ollama pull qwen3.5:4b
+```
+
+## Quick Start
+
+```bash
+# 1. Clone and enter directory
+cd final_project/ai-ops-control-room
+
+# 2. Backend setup
+cp .env.example .env
+cd backend
+pip install -r requirements.txt
+python -m seed_data          # Seed with demo data
+uvicorn app.main:app --reload --port 8741 &
+
+# 3. Frontend setup
+cd ../frontend
+pnpm install
+pnpm dev &
+
+# 4. Open http://localhost:5790
+# Login: admin / admin123
+```
+
+Or use the Makefile:
+
+```bash
+make dev    # Start both servers
+make seed   # Re-seed database
+make test   # Run backend tests
+make clean  # Reset database + frontend build
+```
+
+## Default Users
+
+| Username | Password | Role |
+|----------|----------|------|
+| admin | admin123 | admin (full access) |
+| maintainer1 | maint123 | maintainer (read/write) |
+| viewer1 | view123 | viewer (read-only) |
+
+## API Endpoints
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | /api/auth/login | None | JWT login |
+| GET | /api/auth/me | Any | Current user |
+| GET | /api/services | Any | List services |
+| POST | /api/services | Admin/Maint | Create service |
+| DELETE | /api/services/{id} | Admin | Soft-delete service |
+| POST | /api/services/{id}/test | Admin/Maint | Test LLM connection |
+| GET | /api/services/{id}/metrics | Any | Get metrics |
+| GET | /api/services/{id}/evaluations | Any | List evaluations |
+| POST | /api/services/{id}/evaluations/run | Admin/Maint | Run evaluation |
+| GET | /api/services/{id}/drift | Any | Drift status |
+| GET | /api/incidents | Any | List incidents |
+| POST | /api/incidents | Admin/Maint | Create incident |
+| PUT | /api/incidents/{id} | Admin/Maint | Update incident |
+| POST | /api/incidents/{id}/generate-summary | Admin/Maint | Generate LLM summary |
+| POST | /api/incidents/{id}/approve-summary | Admin/Maint | Approve summary |
+| GET | /api/governance/audit-log | Admin | Audit log |
+| GET | /api/governance/export | Admin | Compliance export |
+
+## Testing
+
+```bash
+cd backend
+pytest -v
+```
+
+16 tests covering: auth, CRUD, RBAC, incident lifecycle, evaluation + drift detection, audit logging.
+
+## Documentation
+
+- `docs/PromptChangeLog.md` — LLM prompt version history
+- `docs/ModelRiskRegister.md` — Risk assessment (MRR-001 through MRR-005)
+- `docs/EvalDatasetCard.md` — Golden Q&A dataset documentation
+- `docs/MaintenanceRunbook.md` — Operational procedures

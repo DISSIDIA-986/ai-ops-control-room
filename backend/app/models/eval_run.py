@@ -1,0 +1,56 @@
+"""EvalRun and EvalQuestionResult models — track incremental evaluation progress."""
+
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlmodel import SQLModel, Field
+
+
+class EvalRun(SQLModel, table=True):
+    __tablename__ = "eval_runs"
+
+    id: int | None = Field(default=None, primary_key=True)
+    service_id: int = Field(foreign_key="services.id")
+    status: str = Field(default="pending")  # pending, running, completed, failed, cancelled
+    total_questions: int = Field(default=23)
+    completed_questions: int = Field(default=0)
+    current_phase: str = Field(default="factuality")  # factuality, policy, done
+    current_question: str | None = Field(default=None)
+    factuality_score: float | None = Field(default=None)
+    policy_score: float | None = Field(default=None)
+    error_message: str | None = Field(default=None)
+    triggered_by: str = Field(default="manual")  # manual, scheduled
+    started_at: datetime | None = Field(default=None)
+    completed_at: datetime | None = Field(default=None)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class EvalRunRead(SQLModel):
+    id: int
+    service_id: int
+    status: str
+    total_questions: int
+    completed_questions: int
+    current_phase: str
+    current_question: str | None
+    factuality_score: float | None
+    policy_score: float | None
+    error_message: str | None
+    triggered_by: str
+    started_at: Optional[datetime]
+    completed_at: Optional[datetime]
+
+
+class EvalQuestionResult(SQLModel, table=True):
+    __tablename__ = "eval_question_results"
+
+    id: int | None = Field(default=None, primary_key=True)
+    run_id: int = Field(foreign_key="eval_runs.id")
+    question_index: int
+    phase: str  # factuality, policy
+    question_text: str
+    expected_answer: str | None = Field(default=None)
+    actual_response: str
+    score: float
+    pii_detected: bool | None = Field(default=None)
+    completed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

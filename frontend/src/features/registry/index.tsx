@@ -1,0 +1,192 @@
+import { useState } from 'react'
+import {
+  useServices,
+  useCreateService,
+  useDeleteService,
+  useTestConnection,
+} from '@/hooks/use-services'
+import { Header } from '@/components/layout/header'
+import { Main } from '@/components/layout/main'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import type { ServiceCreate } from '@/types'
+
+const defaultForm: ServiceCreate = {
+  name: '',
+  owner: '',
+  environment: 'dev',
+  model_name: 'qwen3.5:4b',
+  sensitivity: 'internal',
+  endpoint_url: 'http://localhost:11434/v1',
+}
+
+export function Registry() {
+  const { data: services, isLoading } = useServices()
+  const createService = useCreateService()
+  const deleteService = useDeleteService()
+  const testConnection = useTestConnection()
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState<ServiceCreate>(defaultForm)
+  const [testResults, setTestResults] = useState<Record<number, { success: boolean; latency_ms: number | null }>>({})
+
+  const handleCreate = () => {
+    createService.mutate(form, {
+      onSuccess: () => {
+        setOpen(false)
+        setForm(defaultForm)
+      },
+    })
+  }
+
+  const handleTest = (id: number) => {
+    testConnection.mutate(id, {
+      onSuccess: (result) => {
+        setTestResults((prev) => ({ ...prev, [id]: result }))
+      },
+    })
+  }
+
+  return (
+    <>
+      <Header>
+        <div className='flex items-center justify-between w-full'>
+          <h1 className='text-xl font-bold'>Service Registry</h1>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button>Add Service</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Register New Service</DialogTitle>
+              </DialogHeader>
+              <div className='grid gap-4 py-4'>
+                <div className='grid gap-2'>
+                  <Label>Name</Label>
+                  <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                </div>
+                <div className='grid gap-2'>
+                  <Label>Owner</Label>
+                  <Input value={form.owner} onChange={(e) => setForm({ ...form, owner: e.target.value })} />
+                </div>
+                <div className='grid gap-2'>
+                  <Label>Environment</Label>
+                  <Select value={form.environment} onValueChange={(v) => setForm({ ...form, environment: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value='dev'>Dev</SelectItem>
+                      <SelectItem value='prod'>Prod</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className='grid gap-2'>
+                  <Label>Model Name</Label>
+                  <Input value={form.model_name} onChange={(e) => setForm({ ...form, model_name: e.target.value })} />
+                </div>
+                <div className='grid gap-2'>
+                  <Label>Sensitivity</Label>
+                  <Select value={form.sensitivity} onValueChange={(v) => setForm({ ...form, sensitivity: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value='public'>Public</SelectItem>
+                      <SelectItem value='internal'>Internal</SelectItem>
+                      <SelectItem value='confidential'>Confidential</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className='grid gap-2'>
+                  <Label>Endpoint URL</Label>
+                  <Input value={form.endpoint_url} onChange={(e) => setForm({ ...form, endpoint_url: e.target.value })} />
+                </div>
+                <Button onClick={handleCreate} disabled={createService.isPending}>
+                  {createService.isPending ? 'Creating...' : 'Create'}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </Header>
+      <Main>
+        <div className='rounded-md border'>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Environment</TableHead>
+                <TableHead>Model</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading && (
+                <TableRow>
+                  <TableCell colSpan={5} className='text-center'>Loading...</TableCell>
+                </TableRow>
+              )}
+              {services?.map((s) => (
+                <TableRow key={s.id}>
+                  <TableCell className='font-medium'>{s.name}</TableCell>
+                  <TableCell>
+                    <Badge variant={s.environment === 'prod' ? 'default' : 'secondary'}>
+                      {s.environment}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{s.model_name}</TableCell>
+                  <TableCell>
+                    <Badge variant={s.status === 'active' ? 'default' : 'destructive'}>
+                      {s.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className='flex gap-2'>
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        onClick={() => handleTest(s.id)}
+                        disabled={testConnection.isPending}
+                      >
+                        Test
+                      </Button>
+                      {testResults[s.id] && (
+                        <span className='text-sm self-center'>
+                          {testResults[s.id].success
+                            ? `${testResults[s.id].latency_ms?.toFixed(0)}ms`
+                            : 'Failed'}
+                        </span>
+                      )}
+                      <Button
+                        size='sm'
+                        variant='destructive'
+                        onClick={() => deleteService.mutate(s.id)}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </Main>
+    </>
+  )
+}

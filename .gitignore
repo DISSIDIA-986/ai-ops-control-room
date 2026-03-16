@@ -1,0 +1,31 @@
+# Environment
+.env
+.venv/
+
+# DeepEval cache
+.deepeval/
+
+# Python
+__pycache__/
+*.pyc
+
+# Generated data (can be re-generated)
+data/response_cache.json
+
+# Database
+*.db
+
+# IDE
+.idea/
+.vscode/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Dev script PID/log files
+.pids/
+
+# OS
+.DS_Store

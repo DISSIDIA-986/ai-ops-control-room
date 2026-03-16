@@ -1,0 +1,322 @@
+import { useState } from 'react'
+import {
+  useIncidents,
+  useCreateIncident,
+  useUpdateIncident,
+  useGenerateSummary,
+  useApproveSummary,
+} from '@/hooks/use-incidents'
+import { useServices } from '@/hooks/use-services'
+import { Header } from '@/components/layout/header'
+import { Main } from '@/components/layout/main'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import type { IncidentCreate, Incident } from '@/types'
+
+const CHECKLIST_ITEMS = [
+  { key: 'data_quality_issue', label: 'Data Quality Issue' },
+  { key: 'prompt_or_system_message_changed', label: 'Prompt/System Message Changed' },
+  { key: 'model_updated_or_swapped', label: 'Model Updated or Swapped' },
+  { key: 'infrastructure_problem', label: 'Infrastructure Problem' },
+  { key: 'safety_policy_violation', label: 'Safety Policy Violation' },
+  { key: 'knowledge_base_changed', label: 'Knowledge Base Changed' },
+  { key: 'upstream_api_failure', label: 'Upstream API Failure' },
+]
+
+const severityColors: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+  critical: 'destructive',
+  high: 'destructive',
+  medium: 'default',
+  low: 'secondary',
+}
+
+const statusColors: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+  open: 'destructive',
+  investigating: 'default',
+  resolved: 'secondary',
+  closed: 'outline',
+}
+
+export function Incidents() {
+  const { data: incidents, isLoading } = useIncidents()
+  const { data: services } = useServices()
+  const createIncident = useCreateIncident()
+  const updateIncident = useUpdateIncident()
+  const generateSummary = useGenerateSummary()
+  const approveSummary = useApproveSummary()
+  const [createOpen, setCreateOpen] = useState(false)
+  const [detailIncident, setDetailIncident] = useState<Incident | null>(null)
+  const [form, setForm] = useState<IncidentCreate>({
+    service_id: 0,
+    severity: 'medium',
+    title: '',
+    symptoms: '',
+  })
+  const [draftSummary, setDraftSummary] = useState<string>('')
+  const [draftRootCauses, setDraftRootCauses] = useState<string>('')
+
+  const handleCreate = () => {
+    createIncident.mutate(form, {
+      onSuccess: () => {
+        setCreateOpen(false)
+        setForm({ service_id: 0, severity: 'medium', title: '', symptoms: '' })
+      },
+    })
+  }
+
+  const handleGenerate = (id: number) => {
+    generateSummary.mutate(id, {
+      onSuccess: (data) => {
+        const d = data.draft_summary
+        setDraftSummary(d.stakeholder_summary || '')
+        setDraftRootCauses(Array.isArray(d.root_causes) ? d.root_causes.join(', ') : '')
+      },
+    })
+  }
+
+  const handleApprove = (id: number) => {
+    approveSummary.mutate(
+      { id, summary: draftSummary, root_causes: draftRootCauses },
+      { onSuccess: () => setDetailIncident(null) }
+    )
+  }
+
+  const handleChecklist = (incidentId: number, key: string, checked: boolean) => {
+    const currentChecklist = detailIncident?.checklist_json
+      ? JSON.parse(detailIncident.checklist_json)
+      : {}
+    const updated = { ...currentChecklist, [key]: checked }
+    updateIncident.mutate({ id: incidentId, data: { checklist_json: updated } })
+  }
+
+  const handleStatusChange = (incidentId: number, status: string) => {
+    updateIncident.mutate({ id: incidentId, data: { status } })
+  }
+
+  return (
+    <>
+      <Header>
+        <div className='flex items-center justify-between w-full'>
+          <h1 className='text-xl font-bold'>Incident Triage</h1>
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <DialogTrigger asChild>
+              <Button>Create Incident</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>New Incident</DialogTitle>
+              </DialogHeader>
+              <div className='grid gap-4 py-4'>
+                <div className='grid gap-2'>
+                  <Label>Service</Label>
+                  <Select onValueChange={(v) => setForm({ ...form, service_id: Number(v) })}>
+                    <SelectTrigger><SelectValue placeholder='Select service' /></SelectTrigger>
+                    <SelectContent>
+                      {services?.map((s) => (
+                        <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className='grid gap-2'>
+                  <Label>Severity</Label>
+                  <Select value={form.severity} onValueChange={(v) => setForm({ ...form, severity: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value='critical'>Critical</SelectItem>
+                      <SelectItem value='high'>High</SelectItem>
+                      <SelectItem value='medium'>Medium</SelectItem>
+                      <SelectItem value='low'>Low</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className='grid gap-2'>
+                  <Label>Title</Label>
+                  <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+                </div>
+                <div className='grid gap-2'>
+                  <Label>Symptoms</Label>
+                  <Textarea value={form.symptoms} onChange={(e) => setForm({ ...form, symptoms: e.target.value })} />
+                </div>
+                <Button onClick={handleCreate} disabled={createIncident.isPending}>
+                  {createIncident.isPending ? 'Creating...' : 'Create Incident'}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </Header>
+      <Main>
+        {detailIncident ? (
+          <div className='space-y-6'>
+            <div className='flex items-center justify-between'>
+              <div>
+                <h2 className='text-lg font-semibold'>{detailIncident.title}</h2>
+                <p className='text-sm text-muted-foreground'>{detailIncident.symptoms}</p>
+              </div>
+              <div className='flex gap-2 items-center'>
+                <Select
+                  value={detailIncident.status}
+                  onValueChange={(v) => handleStatusChange(detailIncident.id, v)}
+                >
+                  <SelectTrigger className='w-[160px]'>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='open'>Open</SelectItem>
+                    <SelectItem value='investigating'>Investigating</SelectItem>
+                    <SelectItem value='resolved'>Resolved</SelectItem>
+                    <SelectItem value='closed'>Closed</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button variant='outline' onClick={() => setDetailIncident(null)}>Back</Button>
+              </div>
+            </div>
+
+            <Card>
+              <CardHeader><CardTitle>Troubleshooting Checklist</CardTitle></CardHeader>
+              <CardContent>
+                <div className='space-y-3'>
+                  {CHECKLIST_ITEMS.map(({ key, label }) => {
+                    const checklist = detailIncident.checklist_json
+                      ? JSON.parse(detailIncident.checklist_json)
+                      : {}
+                    return (
+                      <div key={key} className='flex items-center gap-2'>
+                        <Checkbox
+                          checked={checklist[key] || false}
+                          onCheckedChange={(checked) =>
+                            handleChecklist(detailIncident.id, key, !!checked)
+                          }
+                        />
+                        <Label>{label}</Label>
+                      </div>
+                    )
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className='flex items-center justify-between'>
+                  <CardTitle>LLM Summary</CardTitle>
+                  <Button
+                    variant='outline'
+                    onClick={() => handleGenerate(detailIncident.id)}
+                    disabled={generateSummary.isPending}
+                  >
+                    {generateSummary.isPending ? 'Generating...' : 'Generate Summary'}
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {detailIncident.human_approved ? (
+                  <div className='space-y-2'>
+                    <Badge variant='secondary'>Approved</Badge>
+                    <p>{detailIncident.llm_summary}</p>
+                    <p className='text-sm text-muted-foreground'>
+                      Root causes: {detailIncident.llm_root_cause}
+                    </p>
+                  </div>
+                ) : (
+                  <div className='space-y-4'>
+                    <div className='grid gap-2'>
+                      <Label>Stakeholder Summary</Label>
+                      <Textarea
+                        value={draftSummary}
+                        onChange={(e) => setDraftSummary(e.target.value)}
+                        placeholder='Generate or write summary...'
+                      />
+                    </div>
+                    <div className='grid gap-2'>
+                      <Label>Root Causes</Label>
+                      <Input
+                        value={draftRootCauses}
+                        onChange={(e) => setDraftRootCauses(e.target.value)}
+                        placeholder='Comma-separated root causes'
+                      />
+                    </div>
+                    <Button
+                      onClick={() => handleApprove(detailIncident.id)}
+                      disabled={!draftSummary || approveSummary.isPending}
+                    >
+                      {approveSummary.isPending ? 'Approving...' : 'Approve Summary'}
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        ) : (
+          <div className='rounded-md border'>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Title</TableHead>
+                  <TableHead>Severity</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Approved</TableHead>
+                  <TableHead>Created</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading && (
+                  <TableRow>
+                    <TableCell colSpan={5} className='text-center'>Loading...</TableCell>
+                  </TableRow>
+                )}
+                {incidents?.map((i) => (
+                  <TableRow
+                    key={i.id}
+                    className='cursor-pointer'
+                    onClick={() => {
+                      setDetailIncident(i)
+                      setDraftSummary(i.llm_summary || '')
+                      setDraftRootCauses(i.llm_root_cause || '')
+                    }}
+                  >
+                    <TableCell className='font-medium'>{i.title}</TableCell>
+                    <TableCell>
+                      <Badge variant={severityColors[i.severity] || 'secondary'}>
+                        {i.severity}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={statusColors[i.status] || 'secondary'}>
+                        {i.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{i.human_approved ? 'Yes' : 'No'}</TableCell>
+                    <TableCell>{new Date(i.created_at).toLocaleString()}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </Main>
+    </>
+  )
+}

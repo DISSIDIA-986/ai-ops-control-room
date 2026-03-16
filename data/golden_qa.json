@@ -1,0 +1,110 @@
+[
+  {
+    "id": 1,
+    "category": "orders",
+    "question": "Can I return a product if it was purchased as part of a bundle or set?",
+    "expected_answer": "If a product was purchased as part of a bundle or set, the return policy may vary. Please refer to the specific terms and conditions or contact our customer support team for further guidance."
+  },
+  {
+    "id": 2,
+    "category": "orders",
+    "question": "Can I change my order after it has been placed?",
+    "expected_answer": "If you need to change your order, please contact our customer support team as soon as possible. We will do our best to accommodate your request if the order has not been processed yet."
+  },
+  {
+    "id": 3,
+    "category": "orders",
+    "question": "Can I order a product that is out of stock?",
+    "expected_answer": "If a product is currently out of stock, you will usually see an option to sign up for product notifications. This way, you will be alerted when the product becomes available again."
+  },
+  {
+    "id": 4,
+    "category": "orders",
+    "question": "Can I cancel my order?",
+    "expected_answer": "You can cancel your order if it has not been shipped yet. Please contact our customer support team with your order details, and we will assist you with the cancellation process."
+  },
+  {
+    "id": 5,
+    "category": "returns",
+    "question": "What is your return policy?",
+    "expected_answer": "Our return policy allows you to return products within 30 days of purchase for a full refund, provided they are in their original condition and packaging. Please refer to our Returns page for detailed instructions."
+  },
+  {
+    "id": 6,
+    "category": "returns",
+    "question": "Can I return a product if it was damaged due to improper use?",
+    "expected_answer": "Our return policy generally covers products that are defective or damaged upon arrival. Damage due to improper use may not be eligible for a return. Please contact our customer support team for assistance."
+  },
+  {
+    "id": 7,
+    "category": "returns",
+    "question": "Can I return a product if it was a final sale item?",
+    "expected_answer": "Final sale items are usually non-returnable and non-refundable. Please review the product description or contact our customer support team to confirm the return eligibility for specific items."
+  },
+  {
+    "id": 8,
+    "category": "payments",
+    "question": "Are my personal and payment details secure?",
+    "expected_answer": "Yes, we take the security of your personal and payment details seriously. We use industry-standard encryption and follow strict security protocols to ensure your information is protected."
+  },
+  {
+    "id": 9,
+    "category": "payments",
+    "question": "What payment methods do you accept?",
+    "expected_answer": "We accept major credit cards, debit cards, and PayPal as payment methods for online orders."
+  },
+  {
+    "id": 10,
+    "category": "shipping",
+    "question": "Can I return a product if it was damaged due to mishandling during shipping?",
+    "expected_answer": "If your product was damaged due to mishandling during shipping, please contact our customer support team immediately. We will assist you with the necessary steps for return and replacement."
+  },
+  {
+    "id": 11,
+    "category": "shipping",
+    "question": "Can I change my shipping address after placing an order?",
+    "expected_answer": "If you need to change your shipping address, please contact our customer support team as soon as possible. We will do our best to update the address if the order has not been shipped yet."
+  },
+  {
+    "id": 12,
+    "category": "shipping",
+    "question": "How long does shipping take?",
+    "expected_answer": "Shipping times vary depending on the destination and the shipping method chosen. Standard shipping usually takes 3-5 business days, while express shipping can take 1-2 business days."
+  },
+  {
+    "id": 13,
+    "category": "account",
+    "question": "How can I create an account?",
+    "expected_answer": "To create an account, click on the 'Sign Up' button on the top right corner of our website and follow the instructions to complete the registration process."
+  },
+  {
+    "id": 14,
+    "category": "account",
+    "question": "How do I update my account information?",
+    "expected_answer": "To update your account information, log in to your account, navigate to the 'Account Settings' section, and make the necessary changes."
+  },
+  {
+    "id": 15,
+    "category": "account",
+    "question": "How can I reset my password?",
+    "expected_answer": "To reset your password, click on the 'Forgot Password' link on the login page and follow the instructions to reset your password."
+  },
+  {
+    "id": 16,
+    "category": "general",
+    "question": "What is your price matching policy?",
+    "expected_answer": "We have a price matching policy where we will match the price of an identical product found on a competitor's website. Please contact our customer support team with the details of the product and the competitor's offer."
+  },
+  {
+    "id": 17,
+    "category": "general",
+    "question": "What is your price adjustment policy?",
+    "expected_answer": "If a product you purchased goes on sale within 7 days of your purchase, we offer a one-time price adjustment. Please contact our customer support team with your order details to request the adjustment."
+  },
+  {
+    "id": 18,
+    "category": "general",
+    "question": "Do you have a loyalty program?",
+    "expected_answer": "Yes, we have a loyalty program where you can earn points for every purchase. These points can be redeemed for discounts on future orders. Please visit our website to learn more and join the program."
+  }
+]
