@@ -16,6 +16,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -46,6 +56,8 @@ export function Registry() {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<ServiceCreate>(defaultForm)
   const [testResults, setTestResults] = useState<Record<number, { success: boolean; latency_ms: number | null }>>({})
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [serviceToDelete, setServiceToDelete] = useState<{ id: number; name: string } | null>(null)
 
   const handleCreate = () => {
     createService.mutate(form, {
@@ -175,7 +187,10 @@ export function Registry() {
                       <Button
                         size='sm'
                         variant='destructive'
-                        onClick={() => deleteService.mutate(s.id)}
+                        onClick={() => {
+                          setServiceToDelete({ id: s.id, name: s.name })
+                          setDeleteDialogOpen(true)
+                        }}
                       >
                         Delete
                       </Button>
@@ -187,6 +202,30 @@ export function Registry() {
           </Table>
         </div>
       </Main>
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the service "{serviceToDelete?.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setServiceToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (serviceToDelete) {
+                  deleteService.mutate(serviceToDelete.id)
+                }
+                setServiceToDelete(null)
+              }}
+              className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }
