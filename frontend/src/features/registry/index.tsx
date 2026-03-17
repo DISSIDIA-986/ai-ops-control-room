@@ -49,6 +49,12 @@ const defaultForm: ServiceCreate = {
   endpoint_url: 'http://localhost:11434/v1',
 }
 
+const statusLabels: Record<string, string> = {
+  active: 'Active',
+  error: 'Error',
+  inactive: 'Inactive',
+}
+
 export function Registry() {
   const { data: services, isLoading } = useServices()
   const createService = useCreateService()
@@ -169,7 +175,7 @@ export function Registry() {
                   <TableCell>{s.model_name}</TableCell>
                   <TableCell>
                     <Badge variant={s.status === 'active' ? 'active' : 'destructive'}>
-                      {s.status}
+                      {statusLabels[s.status] || s.status}
                     </Badge>
                   </TableCell>
                   {!isViewer && (
