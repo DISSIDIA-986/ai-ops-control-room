@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   useServices,
   useCreateService,
@@ -62,7 +64,6 @@ export function Registry() {
   const testConnection = useTestConnection()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<ServiceCreate>(defaultForm)
-  const [testResults, setTestResults] = useState<Record<number, { success: boolean; latency_ms: number | null }>>({})
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [serviceToDelete, setServiceToDelete] = useState<{ id: number; name: string } | null>(null)
   const user = useAuthStore((s) => s.auth.user)
@@ -78,9 +79,18 @@ export function Registry() {
   }
 
   const handleTest = (id: number) => {
+    const service = services?.find((s) => s.id === id)
     testConnection.mutate(id, {
       onSuccess: (result) => {
-        setTestResults((prev) => ({ ...prev, [id]: result }))
+        if (result.success) {
+          toast.success(`Connection successful! Latency: ${result.latency_ms?.toFixed(0)}ms`, {
+            description: `Service: ${service?.name}`,
+          })
+        } else {
+          toast.error(`Connection failed!`, {
+            description: `Service: ${service?.name}`,
+          })
+        }
       },
     })
   }
@@ -161,7 +171,12 @@ export function Registry() {
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={isViewer ? 4 : 5} className='text-center'>Loading...</TableCell>
+                  <TableCell colSpan={isViewer ? 4 : 5} className='text-center'>
+                    <div className='flex items-center justify-center gap-2'>
+                      <Loader2 className='h-4 w-4 animate-spin' />
+                      Loading...
+                    </div>
+                  </TableCell>
                 </TableRow>
               )}
               {services?.map((s) => (
@@ -186,16 +201,17 @@ export function Registry() {
                           variant='outline'
                           onClick={() => handleTest(s.id)}
                           disabled={testConnection.isPending}
+                          className='w-[100px] shrink-0'
                         >
-                          Test
+                          {testConnection.isPending ? (
+                            <>
+                              <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                              Testing
+                            </>
+                          ) : (
+                            'Test'
+                          )}
                         </Button>
-                        {testResults[s.id] && (
-                          <span className='text-sm self-center'>
-                            {testResults[s.id].success
-                              ? `${testResults[s.id].latency_ms?.toFixed(0)}ms`
-                              : 'Failed'}
-                          </span>
-                        )}
                         <Button
                           size='sm'
                           variant='destructive'
@@ -203,6 +219,7 @@ export function Registry() {
                             setServiceToDelete({ id: s.id, name: s.name })
                             setDeleteDialogOpen(true)
                           }}
+                          className='w-[70px] shrink-0'
                         >
                           Delete
                         </Button>
