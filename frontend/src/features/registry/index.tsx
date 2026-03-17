@@ -168,7 +168,7 @@ export function Registry() {
                   </TableCell>
                   <TableCell>{s.model_name}</TableCell>
                   <TableCell>
-                    <Badge variant={s.status === 'active' ? 'default' : 'destructive'}>
+                    <Badge variant={s.status === 'active' ? 'active' : 'destructive'}>
                       {s.status}
                     </Badge>
                   </TableCell>
