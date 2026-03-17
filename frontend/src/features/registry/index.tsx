@@ -5,6 +5,7 @@ import {
   useDeleteService,
   useTestConnection,
 } from '@/hooks/use-services'
+import { useAuthStore } from '@/stores/auth-store'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { Button } from '@/components/ui/button'
@@ -58,6 +59,8 @@ export function Registry() {
   const [testResults, setTestResults] = useState<Record<number, { success: boolean; latency_ms: number | null }>>({})
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [serviceToDelete, setServiceToDelete] = useState<{ id: number; name: string } | null>(null)
+  const user = useAuthStore((s) => s.auth.user)
+  const isViewer = user?.role?.includes('viewer')
 
   const handleCreate = () => {
     createService.mutate(form, {
@@ -81,10 +84,11 @@ export function Registry() {
       <Header>
         <div className='flex items-center justify-between w-full'>
           <h1 className='text-xl font-bold'>Service Registry</h1>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button>Add Service</Button>
-            </DialogTrigger>
+          {!isViewer && (
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger asChild>
+                <Button>Add Service</Button>
+              </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Register New Service</DialogTitle>
@@ -133,6 +137,7 @@ export function Registry() {
               </div>
             </DialogContent>
           </Dialog>
+          )}
         </div>
       </Header>
       <Main>
@@ -144,13 +149,13 @@ export function Registry() {
                 <TableHead>Environment</TableHead>
                 <TableHead>Model</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
+                {!isViewer && <TableHead>Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={5} className='text-center'>Loading...</TableCell>
+                  <TableCell colSpan={isViewer ? 4 : 5} className='text-center'>Loading...</TableCell>
                 </TableRow>
               )}
               {services?.map((s) => (
@@ -167,35 +172,37 @@ export function Registry() {
                       {s.status}
                     </Badge>
                   </TableCell>
-                  <TableCell>
-                    <div className='flex gap-2'>
-                      <Button
-                        size='sm'
-                        variant='outline'
-                        onClick={() => handleTest(s.id)}
-                        disabled={testConnection.isPending}
-                      >
-                        Test
-                      </Button>
-                      {testResults[s.id] && (
-                        <span className='text-sm self-center'>
-                          {testResults[s.id].success
-                            ? `${testResults[s.id].latency_ms?.toFixed(0)}ms`
-                            : 'Failed'}
-                        </span>
-                      )}
-                      <Button
-                        size='sm'
-                        variant='destructive'
-                        onClick={() => {
-                          setServiceToDelete({ id: s.id, name: s.name })
-                          setDeleteDialogOpen(true)
-                        }}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </TableCell>
+                  {!isViewer && (
+                    <TableCell>
+                      <div className='flex gap-2'>
+                        <Button
+                          size='sm'
+                          variant='outline'
+                          onClick={() => handleTest(s.id)}
+                          disabled={testConnection.isPending}
+                        >
+                          Test
+                        </Button>
+                        {testResults[s.id] && (
+                          <span className='text-sm self-center'>
+                            {testResults[s.id].success
+                              ? `${testResults[s.id].latency_ms?.toFixed(0)}ms`
+                              : 'Failed'}
+                          </span>
+                        )}
+                        <Button
+                          size='sm'
+                          variant='destructive'
+                          onClick={() => {
+                            setServiceToDelete({ id: s.id, name: s.name })
+                            setDeleteDialogOpen(true)
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
