@@ -1,9 +1,11 @@
 """Test factuality scoring logic (unit test — no LLM calls)."""
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch, MagicMock
 
 from backend.app.models.eval_result import EvalResult
+from backend.app.models.eval_run import EvalRun, EvalQuestionResult
 
 
 def test_factuality_scoring_stored(client, admin_headers, seed_service, session):
@@ -52,3 +54,431 @@ def test_drift_status(client, admin_headers, seed_service, session):
     )
     assert response.status_code == 200
     assert response.json()["drift_detected"] is True
+
+
+def test_error_aware_scoring_excludes_errors(session, seed_service):
+    """Regression test: error results (is_error=True) must NOT be included in score averages.
+
+    This is the core fix for the false-drift-alert bug. Previously, a single timeout
+    (score=0.0) would drag down the average below 0.7 and trigger a false drift alert.
+    """
+    from backend.app.services.eval_harness import _update_progress
+
+    # Create an eval run
+    run = EvalRun(
+        service_id=seed_service.id,
+        status="running",
+        total_questions=5,
+        triggered_by="manual",
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+
+    # Simulate: 3 good factuality results (avg 0.8) + 2 error results (score=0.0)
+    for i, (score, is_err) in enumerate([
+        (0.7, False), (0.8, False), (0.9, False),  # 3 good answers
+        (0.0, True), (0.0, True),  # 2 timeouts
+    ]):
+        result = EvalQuestionResult(
+            run_id=run.id,
+            question_index=i,
+            phase="factuality",
+            question_text=f"Question {i}",
+            actual_response="ERROR: timeout" if is_err else f"Good answer {i}",
+            score=score,
+            is_error=is_err,
+            error_type="timeout" if is_err else None,
+            completed_at=datetime.now(timezone.utc),
+        )
+        session.add(result)
+    session.commit()
+
+    # Patch engine so _update_progress uses our test session's DB
+    with patch("backend.app.services.eval_harness.engine", session.get_bind()):
+        _update_progress(run.id)
+
+    session.refresh(run)
+
+    # Without the fix: avg = (0.7+0.8+0.9+0.0+0.0)/5 = 0.48 → drift!
+    # With the fix: avg = (0.7+0.8+0.9)/3 = 0.80 → no drift
+    assert run.factuality_score == 0.8, (
+        f"Expected 0.8 (errors excluded), got {run.factuality_score}. "
+        "Error results are leaking into the average!"
+    )
+    assert run.error_count == 2
+    assert run.valid_question_count == 3
+
+
+def test_high_error_rate_blocks_drift_flag(session, seed_service):
+    """Regression test: runs with >50% errors must be marked 'failed' and NOT create EvalResult.
+
+    This prevents a run full of timeouts from overwriting a good previous eval score
+    and triggering a false drift alert.
+    """
+    from backend.app.services.eval_harness import _finalize_run
+
+    # Create a good existing eval result (score=0.85, no drift)
+    good_eval = EvalResult(
+        service_id=seed_service.id,
+        eval_type="factuality",
+        score=0.85,
+        drift_flag=False,
+        triggered_by="scheduled",
+        timestamp=datetime.now(timezone.utc),
+    )
+    session.add(good_eval)
+    session.commit()
+
+    # Create a new run with mostly errors
+    run = EvalRun(
+        service_id=seed_service.id,
+        status="running",
+        total_questions=5,
+        triggered_by="scheduled",
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+
+    # 1 good + 4 errors = 80% error rate (above 50% threshold)
+    for i, (score, is_err) in enumerate([
+        (0.8, False),  # 1 good answer
+        (0.0, True), (0.0, True), (0.0, True), (0.0, True),  # 4 timeouts
+    ]):
+        result = EvalQuestionResult(
+            run_id=run.id,
+            question_index=i,
+            phase="factuality",
+            question_text=f"Question {i}",
+            actual_response="ERROR: timeout" if is_err else f"Answer {i}",
+            score=score,
+            is_error=is_err,
+            error_type="timeout" if is_err else None,
+            completed_at=datetime.now(timezone.utc),
+        )
+        session.add(result)
+    session.commit()
+
+    with patch("backend.app.services.eval_harness.engine", session.get_bind()):
+        _finalize_run(run.id)
+
+    session.refresh(run)
+
+    # Run must be marked failed
+    assert run.status == "failed", f"Expected 'failed', got '{run.status}'"
+    assert "Too many errors" in (run.error_message or "")
+
+    # No new EvalResult should have been created — drift uses the previous good one
+    from sqlmodel import select
+    eval_results = session.exec(
+        select(EvalResult)
+        .where(EvalResult.service_id == seed_service.id)
+        .order_by(EvalResult.timestamp.desc())  # type: ignore[union-attr]
+    ).all()
+
+    # Only the original good_eval should exist
+    assert len(eval_results) == 1
+    assert eval_results[0].score == 0.85
+    assert eval_results[0].drift_flag is False
+
+
+def test_no_think_appended_to_messages():
+    """Verify /no_think is appended to disable Qwen thinking mode."""
+    from backend.app.llm.client import _append_no_think
+
+    messages = [
+        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "user", "content": "What is 2+2?"},
+    ]
+    result = _append_no_think(messages)
+
+    # /no_think should be appended to last user message
+    assert result[1]["content"] == "What is 2+2? /no_think"
+    # Original should not be mutated
+    assert messages[1]["content"] == "What is 2+2?"
+    # System message untouched
+    assert result[0]["content"] == "You are a helpful assistant."
+
+
+def test_no_think_not_duplicated():
+    """Verify /no_think isn't added twice if already present."""
+    from backend.app.llm.client import _append_no_think
+
+    messages = [{"role": "user", "content": "Hello /no_think"}]
+    result = _append_no_think(messages)
+    assert result[0]["content"] == "Hello /no_think"
+
+
+def test_adaptive_timeout_calculation():
+    """Verify adaptive timeout is clamped to configured bounds."""
+    from backend.app.llm.client import calculate_adaptive_timeout
+
+    # Fast response → use minimum
+    assert calculate_adaptive_timeout(5.0) == 60  # 2*5=10, clamped to min 60
+
+    # Normal response → 2x warmup
+    assert calculate_adaptive_timeout(45.0) == 90  # 2*45=90
+
+    # Slow response → use maximum
+    assert calculate_adaptive_timeout(200.0) == 300  # 2*200=400, clamped to max 300
+
+
+# --- Retry logic tests ---
+
+def test_ask_with_retry_success_first_attempt():
+    """Retry wrapper returns immediately on first success."""
+    from backend.app.services.eval_harness import _ask_with_retry
+
+    with patch("backend.app.services.eval_harness.llm_client") as mock_llm:
+        mock_llm.chat.return_value = "Good answer"
+        response, attempts, error_msg, error_type = _ask_with_retry(
+            [{"role": "user", "content": "test"}], model=None, timeout=60,
+        )
+
+    assert response == "Good answer"
+    assert attempts == 0
+    assert error_msg is None
+    assert error_type is None
+    mock_llm.chat.assert_called_once()
+
+
+def test_ask_with_retry_success_on_retry():
+    """Retry wrapper recovers after first failure if health check passes."""
+    from backend.app.services.eval_harness import _ask_with_retry
+
+    with patch("backend.app.services.eval_harness.llm_client") as mock_llm, \
+         patch("backend.app.services.eval_harness.time") as mock_time:
+        mock_llm.chat.side_effect = [TimeoutError("timed out"), "Recovered answer"]
+        mock_llm.check_health.return_value = {"healthy": True, "detail": "OK"}
+        mock_time.sleep = MagicMock()
+
+        response, attempts, error_msg, error_type = _ask_with_retry(
+            [{"role": "user", "content": "test"}], model=None, timeout=60, cooldown=5,
+        )
+
+    assert response == "Recovered answer"
+    assert attempts == 1
+    assert error_msg is None
+    mock_time.sleep.assert_called_once_with(5)
+
+
+def test_ask_with_retry_health_check_fails_skips_retry():
+    """If Ollama is unhealthy after first failure, skip retry immediately."""
+    from backend.app.services.eval_harness import _ask_with_retry
+
+    with patch("backend.app.services.eval_harness.llm_client") as mock_llm:
+        mock_llm.chat.side_effect = ConnectionError("refused")
+        mock_llm.check_health.return_value = {"healthy": False, "detail": "Ollama down"}
+
+        response, attempts, error_msg, error_type = _ask_with_retry(
+            [{"role": "user", "content": "test"}], model=None, timeout=60,
+        )
+
+    assert response is None
+    assert attempts == 1
+    assert "LLM unhealthy" in error_msg
+    assert error_type == "connection_error"
+    # Should NOT have retried — only 1 chat call
+    assert mock_llm.chat.call_count == 1
+
+
+def test_ask_with_retry_all_attempts_exhausted():
+    """All retries fail → returns None with error info."""
+    from backend.app.services.eval_harness import _ask_with_retry
+
+    with patch("backend.app.services.eval_harness.llm_client") as mock_llm, \
+         patch("backend.app.services.eval_harness.time") as mock_time:
+        mock_llm.chat.side_effect = [TimeoutError("timed out"), TimeoutError("timed out again")]
+        mock_llm.check_health.return_value = {"healthy": True, "detail": "OK"}
+        mock_time.sleep = MagicMock()
+
+        response, attempts, error_msg, error_type = _ask_with_retry(
+            [{"role": "user", "content": "test"}], model=None, timeout=60, cooldown=5,
+        )
+
+    assert response is None
+    assert attempts == 2
+    assert "timeout" in error_type
+    assert mock_llm.chat.call_count == 2
+
+
+# --- Finalize with ≤50% errors test ---
+
+def test_low_error_rate_creates_eval_result(session, seed_service):
+    """Runs with ≤50% errors should complete normally and create EvalResult entries."""
+    from backend.app.services.eval_harness import _finalize_run
+
+    run = EvalRun(
+        service_id=seed_service.id,
+        status="running",
+        total_questions=5,
+        triggered_by="manual",
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+
+    # 3 good + 2 errors = 40% error rate (below 50% threshold)
+    for i, (score, is_err, phase) in enumerate([
+        (0.7, False, "factuality"), (0.8, False, "factuality"), (0.0, True, "factuality"),
+        (1.0, False, "policy"), (0.0, True, "policy"),
+    ]):
+        result = EvalQuestionResult(
+            run_id=run.id,
+            question_index=i,
+            phase=phase,
+            question_text=f"Question {i}",
+            actual_response="ERROR: timeout" if is_err else f"Answer {i}",
+            score=score,
+            is_error=is_err,
+            error_type="timeout" if is_err else None,
+            completed_at=datetime.now(timezone.utc),
+        )
+        session.add(result)
+    session.commit()
+
+    with patch("backend.app.services.eval_harness.engine", session.get_bind()):
+        _finalize_run(run.id)
+
+    session.refresh(run)
+
+    assert run.status == "completed"
+    assert run.error_count == 2
+    assert run.valid_question_count == 3
+    # Factuality: avg of (0.7, 0.8) = 0.75
+    assert run.factuality_score == 0.75
+    # Policy: avg of (1.0,) = 1.0
+    assert run.policy_score == 1.0
+
+    # EvalResult entries should have been created
+    from sqlmodel import select
+    eval_results = session.exec(
+        select(EvalResult).where(EvalResult.service_id == seed_service.id)
+    ).all()
+    assert len(eval_results) == 2  # One factuality + one policy
+
+
+# --- Stale run cleanup test ---
+
+def test_cleanup_stale_runs(session, seed_service):
+    """Runs stuck in 'running' for >1 hour should be marked failed."""
+    from backend.app.jobs.tasks import _cleanup_stale_runs
+
+    # Create a stale run (2 hours old)
+    stale_run = EvalRun(
+        service_id=seed_service.id,
+        status="running",
+        triggered_by="manual",
+        created_at=datetime.now(timezone.utc) - timedelta(hours=2),
+    )
+    session.add(stale_run)
+
+    # Create a fresh run (5 minutes old) — should NOT be cleaned up
+    fresh_run = EvalRun(
+        service_id=seed_service.id,
+        status="running",
+        triggered_by="manual",
+        created_at=datetime.now(timezone.utc) - timedelta(minutes=5),
+    )
+    session.add(fresh_run)
+    session.commit()
+    session.refresh(stale_run)
+    session.refresh(fresh_run)
+
+    with patch("backend.app.jobs.tasks.engine", session.get_bind()):
+        _cleanup_stale_runs()
+
+    session.refresh(stale_run)
+    session.refresh(fresh_run)
+
+    assert stale_run.status == "failed"
+    assert "stale" in (stale_run.error_message or "").lower()
+    assert fresh_run.status == "running"  # Untouched
+
+
+# --- Resumable run finder test ---
+
+def test_find_resumable_run_with_partial_results(session, seed_service):
+    """A failed run with partial results (0 < completed < total) is resumable."""
+    from backend.app.jobs.tasks import _find_resumable_run
+
+    run = EvalRun(
+        service_id=seed_service.id,
+        status="failed",
+        total_questions=23,
+        triggered_by="scheduled",
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+
+    # Add 5 partial results
+    for i in range(5):
+        r = EvalQuestionResult(
+            run_id=run.id, question_index=i, phase="factuality",
+            question_text=f"Q{i}", actual_response=f"A{i}", score=0.5,
+            completed_at=datetime.now(timezone.utc),
+        )
+        session.add(r)
+    session.commit()
+
+    result = _find_resumable_run(seed_service.id, session)
+    assert result is not None
+    assert result.id == run.id
+
+
+def test_find_resumable_run_respects_max_resume_count(session, seed_service):
+    """Runs that have been resumed 2+ times should NOT be resumable."""
+    from backend.app.jobs.tasks import _find_resumable_run
+
+    run = EvalRun(
+        service_id=seed_service.id,
+        status="failed",
+        total_questions=23,
+        triggered_by="scheduled",
+        resume_count=2,
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+
+    # Add partial results
+    for i in range(5):
+        r = EvalQuestionResult(
+            run_id=run.id, question_index=i, phase="factuality",
+            question_text=f"Q{i}", actual_response=f"A{i}", score=0.5,
+            completed_at=datetime.now(timezone.utc),
+        )
+        session.add(r)
+    session.commit()
+
+    result = _find_resumable_run(seed_service.id, session)
+    assert result is None  # Should NOT be resumable
+
+
+# --- Error classifier test ---
+
+def test_classify_error():
+    """Error classifier correctly categorizes exception types."""
+    from backend.app.services.eval_harness import _classify_error
+
+    assert _classify_error(TimeoutError("Connection timed out")) == "timeout"
+    assert _classify_error(ConnectionError("Connection refused")) == "connection_error"
+    assert _classify_error(ValueError("something else")) == "unknown"
+
+
+# --- Config flag test ---
+
+def test_no_think_disabled_by_config():
+    """When LLM_DISABLE_THINKING is False, /no_think should NOT be appended."""
+    from backend.app.llm.client import _append_no_think
+
+    messages = [{"role": "user", "content": "Hello"}]
+
+    with patch("backend.app.llm.client.settings") as mock_settings:
+        mock_settings.LLM_DISABLE_THINKING = False
+        result = _append_no_think(messages)
+
+    # Should return original messages unchanged
+    assert result[0]["content"] == "Hello"
