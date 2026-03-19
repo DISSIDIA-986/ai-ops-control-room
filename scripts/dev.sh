@@ -145,7 +145,7 @@ do_start() {
   if ! is_running "$BACKEND_PID"; then
     info "Starting backend (uvicorn :$BACKEND_PORT) ..."
     cd "$PROJECT_ROOT"
-    nohup python -m uvicorn backend.app.main:app \
+    nohup "$VENV_DIR/bin/python" -m uvicorn backend.app.main:app \
       --reload --port "$BACKEND_PORT" \
       > "$BACKEND_LOG" 2>&1 &
     echo $! > "$BACKEND_PID"
