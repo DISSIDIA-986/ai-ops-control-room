@@ -61,5 +61,6 @@ class EvalQuestionResult(SQLModel, table=True):
     is_error: bool = Field(default=False)
     error_type: str | None = Field(default=None)  # timeout, connection_error, unknown
     retry_count: int = Field(default=0)
+    response_time_ms: float | None = Field(default=None)
     pii_detected: bool | None = Field(default=None)
     completed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
