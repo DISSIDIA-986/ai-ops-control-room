@@ -107,6 +107,139 @@ def get_active_run(
     return run
 
 
+@router.get("/runs/compare")
+def compare_runs(
+    service_id: int,
+    run_a: int = Query(...),
+    run_b: int = Query(...),
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Compare two evaluation runs question-by-question."""
+    run_a_obj = session.get(EvalRun, run_a)
+    run_b_obj = session.get(EvalRun, run_b)
+
+    if not run_a_obj or run_a_obj.service_id != service_id:
+        raise HTTPException(status_code=404, detail=f"Run {run_a} not found")
+    if not run_b_obj or run_b_obj.service_id != service_id:
+        raise HTTPException(status_code=404, detail=f"Run {run_b} not found")
+
+    results_a = session.exec(
+        select(EvalQuestionResult)
+        .where(EvalQuestionResult.run_id == run_a)
+        .order_by(EvalQuestionResult.question_index)
+    ).all()
+    results_b = session.exec(
+        select(EvalQuestionResult)
+        .where(EvalQuestionResult.run_id == run_b)
+        .order_by(EvalQuestionResult.question_index)
+    ).all()
+
+    # Index by question_index for alignment
+    a_map = {r.question_index: r for r in results_a}
+    b_map = {r.question_index: r for r in results_b}
+    all_indices = sorted(set(a_map.keys()) | set(b_map.keys()))
+
+    def fmt(r):
+        if not r:
+            return None
+        return {
+            "score": r.score,
+            "is_error": r.is_error,
+            "actual_response": r.actual_response[:200] if r.actual_response else None,
+            "response_time_ms": r.response_time_ms,
+        }
+
+    comparison = []
+    for idx in all_indices:
+        ra = a_map.get(idx)
+        rb = b_map.get(idx)
+        comparison.append({
+            "question_index": idx,
+            "phase": (ra or rb).phase if (ra or rb) else "unknown",
+            "question_text": (ra or rb).question_text if (ra or rb) else "",
+            "run_a": fmt(ra),
+            "run_b": fmt(rb),
+            "score_delta": round((rb.score if rb else 0) - (ra.score if ra else 0), 2),
+        })
+
+    return {
+        "run_a": {"id": run_a, "factuality_score": run_a_obj.factuality_score, "policy_score": run_a_obj.policy_score, "completed_at": run_a_obj.completed_at.isoformat() if run_a_obj.completed_at else None},
+        "run_b": {"id": run_b, "factuality_score": run_b_obj.factuality_score, "policy_score": run_b_obj.policy_score, "completed_at": run_b_obj.completed_at.isoformat() if run_b_obj.completed_at else None},
+        "questions": comparison,
+    }
+
+
+@router.get("/history")
+def get_eval_history(
+    service_id: int,
+    limit: int = Query(default=20, le=50),
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Get evaluation score history for charting (last N completed runs)."""
+    runs = session.exec(
+        select(EvalRun)
+        .where(EvalRun.service_id == service_id)
+        .where(EvalRun.status == "completed")
+        .order_by(EvalRun.completed_at.desc())
+        .limit(limit)
+    ).all()
+
+    # Return in chronological order (oldest first) for charting
+    runs.reverse()
+
+    return [
+        {
+            "run_id": r.id,
+            "factuality_score": r.factuality_score,
+            "policy_score": r.policy_score,
+            "error_count": r.error_count,
+            "valid_question_count": r.valid_question_count,
+            "completed_at": r.completed_at.isoformat() if r.completed_at else None,
+            "triggered_by": r.triggered_by,
+        }
+        for r in runs
+    ]
+
+
+@router.get("/runs/{run_id}/questions")
+def get_run_questions(
+    service_id: int,
+    run_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Get all question results for an evaluation run."""
+    run = session.get(EvalRun, run_id)
+    if not run or run.service_id != service_id:
+        raise HTTPException(status_code=404, detail="Run not found")
+
+    results = session.exec(
+        select(EvalQuestionResult)
+        .where(EvalQuestionResult.run_id == run_id)
+        .order_by(EvalQuestionResult.question_index)
+    ).all()
+
+    return [
+        {
+            "question_index": r.question_index,
+            "phase": r.phase,
+            "question_text": r.question_text,
+            "expected_answer": r.expected_answer,
+            "actual_response": r.actual_response,
+            "score": r.score,
+            "is_error": r.is_error,
+            "error_type": r.error_type,
+            "retry_count": r.retry_count,
+            "pii_detected": r.pii_detected,
+            "response_time_ms": r.response_time_ms,
+            "completed_at": r.completed_at.isoformat() if r.completed_at else None,
+        }
+        for r in results
+    ]
+
+
 @router.get("/runs/{run_id}/status", response_model=EvalRunRead)
 def get_run_status(
     service_id: int,
