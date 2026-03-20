@@ -18,6 +18,9 @@ class EvalRun(SQLModel, table=True):
     current_question: str | None = Field(default=None)
     factuality_score: float | None = Field(default=None)
     policy_score: float | None = Field(default=None)
+    error_count: int = Field(default=0)
+    valid_question_count: int = Field(default=0)
+    resume_count: int = Field(default=0)
     error_message: str | None = Field(default=None)
     triggered_by: str = Field(default="manual")  # manual, scheduled
     started_at: datetime | None = Field(default=None)
@@ -35,6 +38,9 @@ class EvalRunRead(SQLModel):
     current_question: str | None
     factuality_score: float | None
     policy_score: float | None
+    error_count: int
+    valid_question_count: int
+    resume_count: int
     error_message: str | None
     triggered_by: str
     started_at: Optional[datetime]
@@ -52,5 +58,8 @@ class EvalQuestionResult(SQLModel, table=True):
     expected_answer: str | None = Field(default=None)
     actual_response: str
     score: float
+    is_error: bool = Field(default=False)
+    error_type: str | None = Field(default=None)  # timeout, connection_error, unknown
+    retry_count: int = Field(default=0)
     pii_detected: bool | None = Field(default=None)
     completed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

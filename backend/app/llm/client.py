@@ -80,16 +80,61 @@ def test_connection(url: str | None = None, model: str | None = None) -> dict:
         return {"success": False, "latency_ms": None, "error": str(e)}
 
 
-def chat(messages: list[dict], model: str | None = None) -> str:
-    """Send messages to LLM and return response text."""
+def _append_no_think(messages: list[dict]) -> list[dict]:
+    """Append /no_think to the last user message to disable Qwen thinking mode.
+
+    Controlled by settings.LLM_DISABLE_THINKING — set to False if using
+    a non-Qwen model where /no_think would appear as literal prompt text.
+    """
+    if not settings.LLM_DISABLE_THINKING:
+        return messages
+    messages = [m.copy() for m in messages]
+    for m in reversed(messages):
+        if m.get("role") == "user":
+            content = m["content"]
+            if "/no_think" not in content:
+                m["content"] = content + " /no_think"
+            break
+    return messages
+
+
+def chat(messages: list[dict], model: str | None = None, timeout: int | None = None) -> str:
+    """Send messages to LLM and return response text.
+
+    Automatically appends /no_think to disable Qwen thinking mode,
+    which prevents excessive response times on constrained hardware.
+    """
     model = model or settings.LLM_MODEL
+    timeout = timeout or settings.LLM_TIMEOUT_SECONDS
     client = get_llm_client()
+    messages = _append_no_think(messages)
     response = client.chat.completions.create(
         model=model,
         messages=messages,
-        timeout=settings.LLM_TIMEOUT_SECONDS,
+        timeout=timeout,
     )
     return response.choices[0].message.content or ""
+
+
+def measure_response_time(model: str | None = None) -> float:
+    """Send a trivial prompt and return response time in seconds.
+
+    Used as a warm-up probe to calibrate adaptive timeout.
+    """
+    model = model or settings.LLM_MODEL
+    start = time.time()
+    chat(
+        [{"role": "user", "content": "Reply with OK"}],
+        model=model,
+        timeout=60,
+    )
+    return time.time() - start
+
+
+def calculate_adaptive_timeout(warmup_seconds: float) -> int:
+    """Calculate timeout as 2x warmup time, clamped to configured bounds."""
+    adaptive = int(warmup_seconds * 2)
+    return max(settings.LLM_TIMEOUT_MIN, min(settings.LLM_TIMEOUT_MAX, adaptive))
 
 
 def generate_summary(symptoms: str, checklist_summary: str, service_name: str, severity: str) -> dict:

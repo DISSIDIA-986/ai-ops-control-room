@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     # Evaluation
     EVAL_DRIFT_THRESHOLD: float = 0.7
     LLM_TIMEOUT_SECONDS: int = 180  # Reasoning models (e.g. Qwen3.5) need longer
+    LLM_TIMEOUT_MIN: int = 60
+    LLM_TIMEOUT_MAX: int = 300
+    EVAL_MAX_ERROR_RATE: float = 0.5  # Runs with >50% errors are marked failed
+    EVAL_RETRY_COOLDOWN: int = 15  # Seconds to wait before retrying a failed question
+    LLM_DISABLE_THINKING: bool = True  # Append /no_think to prompts (Qwen-specific)
 
     # Background jobs
     TELEMETRY_INTERVAL_SECONDS: int = 60
