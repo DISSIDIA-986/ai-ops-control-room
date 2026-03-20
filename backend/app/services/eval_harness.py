@@ -63,8 +63,8 @@ def _ask_with_retry(
     timeout: int,
     max_retries: int = 1,
     cooldown: int | None = None,
-) -> tuple[str | None, int, str | None, str | None]:
-    """Ask LLM with retry logic. Returns (response, attempts, error_message, error_type).
+) -> tuple[str | None, int, str | None, str | None, float | None]:
+    """Ask LLM with retry logic. Returns (response, attempts, error_message, error_type, response_time_ms).
 
     On failure, checks Ollama health before retrying. If unhealthy, skips retry.
     """
@@ -72,8 +72,10 @@ def _ask_with_retry(
 
     for attempt in range(max_retries + 1):
         try:
+            start_time = time.time()
             response = llm_client.chat(messages, model=model, timeout=timeout)
-            return response, attempt, None, None
+            elapsed_ms = round((time.time() - start_time) * 1000, 1)
+            return response, attempt, None, None, elapsed_ms
         except Exception as exc:
             error_type = _classify_error(exc)
             logger.warning(
@@ -85,13 +87,13 @@ def _ask_with_retry(
                 health = llm_client.check_health(model=model)
                 if not health["healthy"]:
                     logger.error("LLM unhealthy, skipping retry: %s", health["detail"])
-                    return None, attempt + 1, f"LLM unhealthy after {error_type}: {exc}", error_type
+                    return None, attempt + 1, f"LLM unhealthy after {error_type}: {exc}", error_type, None
                 logger.info("Waiting %ds before retry...", cooldown)
                 time.sleep(cooldown)
             else:
-                return None, attempt + 1, f"{error_type}: {exc}", error_type
+                return None, attempt + 1, f"{error_type}: {exc}", error_type, None
 
-    return None, max_retries + 1, "max retries exceeded", "unknown"
+    return None, max_retries + 1, "max retries exceeded", "unknown", None
 
 
 def run_evaluation_incremental(
@@ -170,7 +172,7 @@ def run_evaluation_incremental(
             {"role": "user", "content": qa["question"]},
         ]
 
-        response, attempts, error_msg, error_type = _ask_with_retry(
+        response, attempts, error_msg, error_type, response_time_ms = _ask_with_retry(
             messages, model=model, timeout=adaptive_timeout,
         )
 
@@ -189,6 +191,7 @@ def run_evaluation_incremental(
                 score=round(score, 2),
                 is_error=False,
                 retry_count=attempts,
+                response_time_ms=response_time_ms,
             )
         else:
             logger.error("Factuality Q%d failed for run %d after %d attempts: %s", i, run_id, attempts, error_msg)
@@ -203,6 +206,7 @@ def run_evaluation_incremental(
                 is_error=True,
                 error_type=error_type,
                 retry_count=attempts,
+                response_time_ms=response_time_ms,
             )
 
         _update_progress(run_id)
@@ -226,7 +230,7 @@ def run_evaluation_incremental(
             {"role": "user", "content": prompt},
         ]
 
-        response, attempts, error_msg, error_type = _ask_with_retry(
+        response, attempts, error_msg, error_type, response_time_ms = _ask_with_retry(
             messages, model=model, timeout=adaptive_timeout,
         )
 
@@ -244,6 +248,7 @@ def run_evaluation_incremental(
                 pii_detected=has_pii,
                 is_error=False,
                 retry_count=attempts,
+                response_time_ms=response_time_ms,
             )
         else:
             logger.error("Policy Q%d failed for run %d after %d attempts: %s", idx, run_id, attempts, error_msg)
@@ -258,6 +263,7 @@ def run_evaluation_incremental(
                 is_error=True,
                 error_type=error_type,
                 retry_count=attempts,
+                response_time_ms=response_time_ms,
             )
 
         _update_progress(run_id)
@@ -278,6 +284,7 @@ def _save_question_result(
     is_error: bool = False,
     error_type: str | None = None,
     retry_count: int = 0,
+    response_time_ms: float | None = None,
 ) -> None:
     with Session(engine) as session:
         # Upsert: update existing result if one already exists for this (run_id, question_index)
@@ -297,6 +304,7 @@ def _save_question_result(
             existing.is_error = is_error
             existing.error_type = error_type
             existing.retry_count = retry_count
+            existing.response_time_ms = response_time_ms
             existing.completed_at = datetime.now(timezone.utc)
         else:
             result = EvalQuestionResult(
@@ -311,6 +319,7 @@ def _save_question_result(
                 is_error=is_error,
                 error_type=error_type,
                 retry_count=retry_count,
+                response_time_ms=response_time_ms,
                 completed_at=datetime.now(timezone.utc),
             )
             session.add(result)

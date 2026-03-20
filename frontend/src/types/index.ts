@@ -108,10 +108,51 @@ export interface EvalRunStatus {
   current_question: string | null
   factuality_score: number | null
   policy_score: number | null
+  error_count: number
+  valid_question_count: number
+  resume_count: number
   error_message: string | null
   triggered_by: string
   started_at: string | null
   completed_at: string | null
+}
+
+export interface EvalQuestionResult {
+  question_index: number
+  phase: string
+  question_text: string
+  expected_answer: string | null
+  actual_response: string
+  score: number
+  is_error: boolean
+  error_type: string | null
+  retry_count: number
+  pii_detected: boolean | null
+  response_time_ms: number | null
+  completed_at: string | null
+}
+
+export interface EvalHistoryPoint {
+  run_id: number
+  factuality_score: number | null
+  policy_score: number | null
+  error_count: number
+  valid_question_count: number
+  completed_at: string | null
+  triggered_by: string
+}
+
+export interface RunComparison {
+  run_a: { id: number; factuality_score: number | null; policy_score: number | null; completed_at: string | null }
+  run_b: { id: number; factuality_score: number | null; policy_score: number | null; completed_at: string | null }
+  questions: Array<{
+    question_index: number
+    phase: string
+    question_text: string
+    run_a: { score: number; is_error: boolean; actual_response: string | null; response_time_ms: number | null } | null
+    run_b: { score: number; is_error: boolean; actual_response: string | null; response_time_ms: number | null } | null
+    score_delta: number
+  }>
 }
 
 export interface AuditLogEntry {

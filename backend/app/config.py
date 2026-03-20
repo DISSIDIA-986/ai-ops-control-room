@@ -22,7 +22,10 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_MAX: int = 300
     EVAL_MAX_ERROR_RATE: float = 0.5  # Runs with >50% errors are marked failed
     EVAL_RETRY_COOLDOWN: int = 15  # Seconds to wait before retrying a failed question
+    EVAL_SCORING_METHOD: str = "word_overlap"  # "word_overlap" or "semantic"
     LLM_DISABLE_THINKING: bool = True  # Append /no_think to prompts (Qwen-specific)
+    DEEPSEEK_API_KEY: str = ""
+    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com/v1"
 
     # Background jobs
     TELEMETRY_INTERVAL_SECONDS: int = 60

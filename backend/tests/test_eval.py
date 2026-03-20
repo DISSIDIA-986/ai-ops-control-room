@@ -232,7 +232,7 @@ def test_ask_with_retry_success_first_attempt():
 
     with patch("backend.app.services.eval_harness.llm_client") as mock_llm:
         mock_llm.chat.return_value = "Good answer"
-        response, attempts, error_msg, error_type = _ask_with_retry(
+        response, attempts, error_msg, error_type, response_time_ms = _ask_with_retry(
             [{"role": "user", "content": "test"}], model=None, timeout=60,
         )
 
@@ -240,6 +240,7 @@ def test_ask_with_retry_success_first_attempt():
     assert attempts == 0
     assert error_msg is None
     assert error_type is None
+    assert response_time_ms is not None
     mock_llm.chat.assert_called_once()
 
 
@@ -252,14 +253,16 @@ def test_ask_with_retry_success_on_retry():
         mock_llm.chat.side_effect = [TimeoutError("timed out"), "Recovered answer"]
         mock_llm.check_health.return_value = {"healthy": True, "detail": "OK"}
         mock_time.sleep = MagicMock()
+        mock_time.time = MagicMock(side_effect=[0.0, 1.5, 3.0])
 
-        response, attempts, error_msg, error_type = _ask_with_retry(
+        response, attempts, error_msg, error_type, response_time_ms = _ask_with_retry(
             [{"role": "user", "content": "test"}], model=None, timeout=60, cooldown=5,
         )
 
     assert response == "Recovered answer"
     assert attempts == 1
     assert error_msg is None
+    assert response_time_ms is not None
     mock_time.sleep.assert_called_once_with(5)
 
 
@@ -271,7 +274,7 @@ def test_ask_with_retry_health_check_fails_skips_retry():
         mock_llm.chat.side_effect = ConnectionError("refused")
         mock_llm.check_health.return_value = {"healthy": False, "detail": "Ollama down"}
 
-        response, attempts, error_msg, error_type = _ask_with_retry(
+        response, attempts, error_msg, error_type, response_time_ms = _ask_with_retry(
             [{"role": "user", "content": "test"}], model=None, timeout=60,
         )
 
@@ -279,6 +282,7 @@ def test_ask_with_retry_health_check_fails_skips_retry():
     assert attempts == 1
     assert "LLM unhealthy" in error_msg
     assert error_type == "connection_error"
+    assert response_time_ms is None
     # Should NOT have retried — only 1 chat call
     assert mock_llm.chat.call_count == 1
 
@@ -293,13 +297,14 @@ def test_ask_with_retry_all_attempts_exhausted():
         mock_llm.check_health.return_value = {"healthy": True, "detail": "OK"}
         mock_time.sleep = MagicMock()
 
-        response, attempts, error_msg, error_type = _ask_with_retry(
+        response, attempts, error_msg, error_type, response_time_ms = _ask_with_retry(
             [{"role": "user", "content": "test"}], model=None, timeout=60, cooldown=5,
         )
 
     assert response is None
     assert attempts == 2
     assert "timeout" in error_type
+    assert response_time_ms is None
     assert mock_llm.chat.call_count == 2
 
 
