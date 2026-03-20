@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { EvalRunStatus } from '@/types'
+import type { EvalRunStatus, EvalQuestionResult, EvalHistoryPoint, RunComparison } from '@/types'
 
 export function useActiveEvalRun(serviceId: number) {
   return useQuery({
@@ -58,5 +58,29 @@ export function useResumeEval(serviceId: number) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['eval-run-active', serviceId] })
     },
+  })
+}
+
+export function useEvalRunQuestions(serviceId: number, runId: number | null) {
+  return useQuery({
+    queryKey: ['eval-run-questions', serviceId, runId],
+    queryFn: () => api.get<EvalQuestionResult[]>(`/services/${serviceId}/evaluations/runs/${runId}/questions`),
+    enabled: !!serviceId && !!runId,
+  })
+}
+
+export function useEvalHistory(serviceId: number) {
+  return useQuery({
+    queryKey: ['eval-history', serviceId],
+    queryFn: () => api.get<EvalHistoryPoint[]>(`/services/${serviceId}/evaluations/history`),
+    enabled: !!serviceId,
+  })
+}
+
+export function useRunComparison(serviceId: number, runA: number | null, runB: number | null) {
+  return useQuery({
+    queryKey: ['eval-compare', serviceId, runA, runB],
+    queryFn: () => api.get<RunComparison>(`/services/${serviceId}/evaluations/runs/compare?run_a=${runA}&run_b=${runB}`),
+    enabled: !!serviceId && !!runA && !!runB,
   })
 }
