@@ -132,17 +132,25 @@ def run_scheduled_eval():
                     ).all()
                     skip_indices = set(existing)
 
+                    # Restore question_indices for quick eval runs
+                    question_indices = None
+                    if resumable.question_indices_json:
+                        import json
+                        question_indices = json.loads(resumable.question_indices_json)
+
                     resumable.status = "pending"
                     resumable.error_message = None
                     resumable.resume_count = (resumable.resume_count or 0) + 1
                     session.commit()
                     run_id = resumable.id
                     logger.info(
-                        "Resuming run %d for service %s (skipping %d questions)",
-                        run_id, service.name, len(skip_indices),
+                        "Resuming run %d for service %s (mode=%s, skipping %d questions)",
+                        run_id, service.name, resumable.mode, len(skip_indices),
                     )
                     run_evaluation_incremental(
-                        run_id=run_id, model=service.model_name, skip_indices=skip_indices,
+                        run_id=run_id, model=service.model_name,
+                        skip_indices=skip_indices if not question_indices else None,
+                        question_indices=question_indices,
                     )
                     continue
 

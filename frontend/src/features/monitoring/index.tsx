@@ -423,7 +423,9 @@ export function Dashboard() {
                           {run.factuality_score != null ? (
                             <span>
                               {run.factuality_score.toFixed(2)}
-                              <ScoreDelta current={run.factuality_score} previous={prev?.factuality_score ?? null} />
+                              {prev?.mode === run.mode && (
+                                <ScoreDelta current={run.factuality_score} previous={prev?.factuality_score ?? null} />
+                              )}
                             </span>
                           ) : '—'}
                         </TableCell>
@@ -431,7 +433,9 @@ export function Dashboard() {
                           {run.policy_score != null ? (
                             <span>
                               {run.policy_score.toFixed(2)}
-                              <ScoreDelta current={run.policy_score} previous={prev?.policy_score ?? null} />
+                              {prev?.mode === run.mode && (
+                                <ScoreDelta current={run.policy_score} previous={prev?.policy_score ?? null} />
+                              )}
                             </span>
                           ) : '—'}
                         </TableCell>

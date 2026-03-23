@@ -346,15 +346,13 @@ def resume_run(
     run.error_message = None
     session.commit()
 
-    if question_indices:
-        # Quick eval resume: use question_indices (skip_indices ignored by harness)
-        background_tasks.add_task(
-            _run_eval_background, run.id, model,
-            question_indices=question_indices,
-        )
-    else:
-        # Full eval resume: use skip_indices
-        background_tasks.add_task(_run_eval_background, run.id, model, skip_indices)
+    # Both question_indices and skip_indices can coexist:
+    # question_indices defines the subset, skip_indices skips completed ones within it
+    background_tasks.add_task(
+        _run_eval_background, run.id, model,
+        skip_indices=skip_indices,
+        question_indices=question_indices,
+    )
     return {"run_id": run_id, "status": "resuming", "skipping": len(skip_indices)}
 
 
