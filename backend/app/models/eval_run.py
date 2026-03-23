@@ -22,6 +22,8 @@ class EvalRun(SQLModel, table=True):
     valid_question_count: int = Field(default=0)
     resume_count: int = Field(default=0)
     error_message: str | None = Field(default=None)
+    mode: str = Field(default="full")  # full, quick
+    question_indices_json: str | None = Field(default=None)  # JSON list of selected indices for quick mode
     triggered_by: str = Field(default="manual")  # manual, scheduled
     started_at: datetime | None = Field(default=None)
     completed_at: datetime | None = Field(default=None)
@@ -42,6 +44,8 @@ class EvalRunRead(SQLModel):
     valid_question_count: int
     resume_count: int
     error_message: str | None
+    mode: str
+    question_indices_json: str | None
     triggered_by: str
     started_at: Optional[datetime]
     completed_at: Optional[datetime]

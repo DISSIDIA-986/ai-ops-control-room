@@ -305,10 +305,17 @@ export function Dashboard() {
               </Button>
             )}
             <Button
-              onClick={() => startEval.mutate()}
+              variant='outline'
+              onClick={() => startEval.mutate('quick')}
               disabled={startEval.isPending || !!isRunning || !serviceId}
             >
-              {isRunning ? 'Running...' : 'Run Evaluation'}
+              Quick Eval (5Q)
+            </Button>
+            <Button
+              onClick={() => startEval.mutate('full')}
+              disabled={startEval.isPending || !!isRunning || !serviceId}
+            >
+              {isRunning ? 'Running...' : 'Full Eval (23Q)'}
             </Button>
           </div>
         </div>
@@ -408,12 +415,17 @@ export function Dashboard() {
                           <Badge variant={run.status === 'completed' ? 'secondary' : run.status === 'failed' ? 'destructive' : 'outline'}>
                             {run.status}
                           </Badge>
+                          {run.mode === 'quick' && (
+                            <Badge variant='outline' className='ml-1 text-[10px]'>Quick</Badge>
+                          )}
                         </TableCell>
                         <TableCell>
                           {run.factuality_score != null ? (
                             <span>
                               {run.factuality_score.toFixed(2)}
-                              <ScoreDelta current={run.factuality_score} previous={prev?.factuality_score ?? null} />
+                              {prev?.mode === run.mode && (
+                                <ScoreDelta current={run.factuality_score} previous={prev?.factuality_score ?? null} />
+                              )}
                             </span>
                           ) : '—'}
                         </TableCell>
@@ -421,7 +433,9 @@ export function Dashboard() {
                           {run.policy_score != null ? (
                             <span>
                               {run.policy_score.toFixed(2)}
-                              <ScoreDelta current={run.policy_score} previous={prev?.policy_score ?? null} />
+                              {prev?.mode === run.mode && (
+                                <ScoreDelta current={run.policy_score} previous={prev?.policy_score ?? null} />
+                              )}
                             </span>
                           ) : '—'}
                         </TableCell>

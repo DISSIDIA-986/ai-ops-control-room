@@ -18,7 +18,7 @@ React 19 (Vite + TanStack Router)  →  FastAPI  →  SQLite
 ## Modules
 
 1. **Service Registry** — Register and manage AI services, test LLM connections
-2. **Monitoring Dashboard** — Real-time metrics (latency, error rate, quality score, containment rate), drift detection, on-demand evaluations
+2. **Monitoring Dashboard** — Real-time metrics, drift detection, Quick Eval (5Q demo) and Full Eval (23Q) modes with real-time progress tracking
 3. **Incident Triage** — Create incidents, 7-item troubleshooting checklist, LLM-generated summaries with human-in-the-loop approval
 4. **Governance & Compliance** — Audit log, data policy documentation, compliance evidence export
 
@@ -83,7 +83,10 @@ make clean  # Reset database + frontend build
 | POST | /api/services/{id}/test | Admin/Maint | Test LLM connection |
 | GET | /api/services/{id}/metrics | Any | Get metrics |
 | GET | /api/services/{id}/evaluations | Any | List evaluations |
-| POST | /api/services/{id}/evaluations/run | Admin/Maint | Run evaluation |
+| POST | /api/services/{id}/evaluations/run?mode=full\|quick | Admin/Maint | Run evaluation (full: 23Q, quick: 5Q) |
+| GET | /api/services/{id}/evaluations/history | Any | Score history for charting |
+| GET | /api/services/{id}/evaluations/runs/compare | Any | Side-by-side run comparison |
+| GET | /api/services/{id}/evaluations/runs/{id}/questions | Any | Per-question results |
 | GET | /api/services/{id}/drift | Any | Drift status |
 | GET | /api/incidents | Any | List incidents |
 | POST | /api/incidents | Admin/Maint | Create incident |
@@ -100,10 +103,21 @@ cd backend
 pytest -v
 ```
 
-16 tests covering: auth, CRUD, RBAC, incident lifecycle, evaluation + drift detection, audit logging.
+38 tests covering: auth, CRUD, RBAC, incident lifecycle, evaluation + drift detection, audit logging, Quick Eval mode, scoring functions.
+
+## Demo Data
+
+Seed realistic evaluation history for demo/presentation:
+
+```bash
+python -m scripts.seed_demo_data
+```
+
+Creates 6 historical evaluation runs showing score improvement over time (factuality: 0.35 → 0.51, policy: 0.85 → 1.00).
 
 ## Documentation
 
+- `DESIGN.md` — Design system (Satoshi/DM Sans/Geist fonts, sky-600 palette, spacing)
 - `docs/PromptChangeLog.md` — LLM prompt version history
 - `docs/ModelRiskRegister.md` — Risk assessment (MRR-001 through MRR-005)
 - `docs/EvalDatasetCard.md` — Golden Q&A dataset documentation
