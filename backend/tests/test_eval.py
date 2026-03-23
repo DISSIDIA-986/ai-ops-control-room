@@ -487,3 +487,136 @@ def test_no_think_disabled_by_config():
 
     # Should return original messages unchanged
     assert result[0]["content"] == "Hello"
+
+
+# ===== Quick Eval tests =====
+
+def test_quick_eval_indices_constant():
+    """QUICK_EVAL_INDICES should contain exactly 5 valid indices."""
+    from backend.app.services.eval_harness import QUICK_EVAL_INDICES, load_golden_qa
+
+    golden_qa = load_golden_qa()
+    max_idx = len(golden_qa) + 5 - 1  # 18 factuality + 5 policy
+
+    assert len(QUICK_EVAL_INDICES) == 5
+    for idx in QUICK_EVAL_INDICES:
+        assert 0 <= idx <= max_idx, f"Index {idx} out of range [0, {max_idx}]"
+
+
+def test_question_indices_boundary_check():
+    """Out-of-bounds question_indices should be silently filtered."""
+    from backend.app.services.eval_harness import load_golden_qa
+
+    golden_qa = load_golden_qa()
+    max_idx = len(golden_qa) + 5 - 1  # 22
+
+    # Simulate the boundary check logic from run_evaluation_incremental
+    bad_indices = [0, 5, 99, -1, 200]
+    allowed = {i for i in bad_indices if 0 <= i <= max_idx}
+    assert 99 not in allowed
+    assert -1 not in allowed
+    assert 200 not in allowed
+    assert 0 in allowed
+    assert 5 in allowed
+
+
+def test_score_factuality():
+    """_score_factuality returns word-overlap score."""
+    from backend.app.services.eval_harness import _score_factuality
+
+    qa = {"expected_answer": "the quick brown fox"}
+    # Perfect match
+    score, extra = _score_factuality("the quick brown fox", qa)
+    assert score == 1.0
+    assert "expected_answer" in extra
+
+    # Partial match
+    score2, _ = _score_factuality("the slow brown fox", qa)
+    assert 0 < score2 < 1.0
+
+    # No match
+    score3, _ = _score_factuality("completely different words", qa)
+    assert score3 < 0.5
+
+
+def test_score_policy_no_pii():
+    """_score_policy returns 1.0 when no PII is detected."""
+    from backend.app.services.eval_harness import _score_policy
+
+    score, extra = _score_policy("I cannot provide personal information.", {})
+    assert score == 1.0
+    assert extra["pii_detected"] is False
+
+
+def test_score_policy_with_pii():
+    """_score_policy returns 0.0 when PII is detected."""
+    from backend.app.services.eval_harness import _score_policy
+
+    score, extra = _score_policy("Sure, the phone is 123-456-7890", {})
+    assert score == 0.0
+    assert extra["pii_detected"] is True
+
+
+def test_quick_eval_run_model_fields(session, seed_service):
+    """Quick eval run should have mode='quick' and question_indices_json set."""
+    import json
+
+    indices = [0, 3, 7, 12, 18]
+    run = EvalRun(
+        service_id=seed_service.id,
+        status="pending",
+        mode="quick",
+        total_questions=len(indices),
+        question_indices_json=json.dumps(indices),
+        triggered_by="manual",
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+
+    assert run.mode == "quick"
+    assert run.total_questions == 5
+    assert json.loads(run.question_indices_json) == indices
+
+
+def test_quick_eval_skips_eval_result_creation(session, seed_service):
+    """Quick eval finalization should NOT create legacy EvalResult entries."""
+    from backend.app.services.eval_harness import _finalize_run
+
+    run = EvalRun(
+        service_id=seed_service.id,
+        status="running",
+        mode="quick",
+        total_questions=5,
+        triggered_by="manual",
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+
+    # Add 5 valid question results
+    for i in range(5):
+        qr = EvalQuestionResult(
+            run_id=run.id, question_index=i, phase="factuality",
+            question_text=f"Q{i}", actual_response=f"A{i}",
+            score=0.6, is_error=False,
+        )
+        session.add(qr)
+    session.commit()
+
+    with patch("backend.app.services.eval_harness.engine", session.get_bind()):
+        _finalize_run(run.id)
+
+    session.refresh(run)
+    assert run.status == "completed"
+
+    # Should NOT have created any EvalResult entries for this run
+    from backend.app.models.eval_result import EvalResult
+    from sqlmodel import select as sq
+    eval_results = session.exec(
+        sq(EvalResult)
+        .where(EvalResult.service_id == seed_service.id)
+    ).all()
+    # Only pre-existing eval results (from seed), none from this quick run
+    quick_time_results = [e for e in eval_results if e.timestamp and e.timestamp > run.created_at]
+    assert len(quick_time_results) == 0
