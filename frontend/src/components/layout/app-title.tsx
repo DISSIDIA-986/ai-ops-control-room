@@ -25,8 +25,8 @@ export function AppTitle() {
               onClick={() => setOpenMobile(false)}
               className='grid flex-1 text-start text-sm leading-tight'
             >
-              <span className='truncate font-bold'>Shadcn-Admin</span>
-              <span className='truncate text-xs'>Vite + ShadcnUI</span>
+              <span className='truncate font-bold'>AI Ops Control Room</span>
+              <span className='truncate text-xs'>LLM Evaluation Platform</span>
             </Link>
             <ToggleSidebar />
           </div>

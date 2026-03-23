@@ -32,7 +32,10 @@ export function useRecentEvalRuns(serviceId: number) {
 export function useStartEval(serviceId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => api.post<{ run_id: number; status: string }>(`/services/${serviceId}/evaluations/run`),
+    mutationFn: (mode: 'full' | 'quick' = 'full') =>
+      api.post<{ run_id: number; status: string; mode: string }>(
+        `/services/${serviceId}/evaluations/run?mode=${mode}`
+      ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['eval-run-active', serviceId] })
     },

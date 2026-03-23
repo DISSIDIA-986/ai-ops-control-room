@@ -112,6 +112,8 @@ export interface EvalRunStatus {
   valid_question_count: number
   resume_count: number
   error_message: string | null
+  mode: 'full' | 'quick'
+  question_indices_json: string | null
   triggered_by: string
   started_at: string | null
   completed_at: string | null
@@ -140,6 +142,7 @@ export interface EvalHistoryPoint {
   valid_question_count: number
   completed_at: string | null
   triggered_by: string
+  mode: string
 }
 
 export interface RunComparison {

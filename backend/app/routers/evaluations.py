@@ -1,5 +1,6 @@
 """Evaluations router — run evals, list results, check drift, track progress."""
 
+import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
@@ -14,7 +15,7 @@ from backend.app.models.service import Service
 from backend.app.models.eval_result import EvalResult, EvalResultRead
 from backend.app.models.eval_run import EvalRun, EvalRunRead, EvalQuestionResult
 from backend.app.llm.client import check_health
-from backend.app.services.eval_harness import run_evaluation_incremental
+from backend.app.services.eval_harness import run_evaluation_incremental, QUICK_EVAL_INDICES
 
 router = APIRouter(prefix="/api/services/{service_id}/evaluations", tags=["evaluations"])
 
@@ -38,10 +39,18 @@ def list_evaluations(
     return results
 
 
-def _run_eval_background(run_id: int, model: str | None, skip_indices: set[int] | None = None) -> None:
+def _run_eval_background(
+    run_id: int,
+    model: str | None,
+    skip_indices: set[int] | None = None,
+    question_indices: list[int] | None = None,
+) -> None:
     """Wrapper for background task — catches exceptions and marks run as failed."""
     try:
-        run_evaluation_incremental(run_id=run_id, model=model, skip_indices=skip_indices)
+        run_evaluation_incremental(
+            run_id=run_id, model=model,
+            skip_indices=skip_indices, question_indices=question_indices,
+        )
     except Exception as e:
         with Session(engine) as session:
             run = session.get(EvalRun, run_id)
@@ -55,11 +64,16 @@ def _run_eval_background(run_id: int, model: str | None, skip_indices: set[int] 
 def run_evaluation(
     service_id: int,
     background_tasks: BackgroundTasks,
+    mode: str = Query(default="full", pattern="^(full|quick)$"),
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
     _: None = Depends(require_role(["admin", "maintainer"])),
 ):
-    """Launch evaluation in background. Returns 202 with run_id for polling."""
+    """Launch evaluation in background. Returns 202 with run_id for polling.
+
+    Args:
+        mode: "full" (23 questions) or "quick" (5 representative questions for demo).
+    """
     service = session.get(Service, service_id)
     if not service or service.is_deleted:
         raise HTTPException(status_code=404, detail="Service not found")
@@ -78,18 +92,26 @@ def run_evaluation(
     if active:
         raise HTTPException(status_code=409, detail="Evaluation already in progress")
 
+    question_indices = QUICK_EVAL_INDICES if mode == "quick" else None
+
     run = EvalRun(
         service_id=service_id,
         status="pending",
         triggered_by="manual",
+        mode=mode,
+        total_questions=len(question_indices) if question_indices else 23,
+        question_indices_json=json.dumps(question_indices) if question_indices else None,
         started_at=datetime.now(timezone.utc),
     )
     session.add(run)
     session.commit()
     session.refresh(run)
 
-    background_tasks.add_task(_run_eval_background, run.id, service.model_name)
-    return {"run_id": run.id, "status": "pending"}
+    background_tasks.add_task(
+        _run_eval_background, run.id, service.model_name,
+        question_indices=question_indices,
+    )
+    return {"run_id": run.id, "status": "pending", "mode": mode}
 
 
 @router.get("/runs/active", response_model=EvalRunRead | None)
@@ -177,11 +199,15 @@ def get_eval_history(
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
-    """Get evaluation score history for charting (last N completed runs)."""
+    """Get evaluation score history for charting (last N completed full runs).
+
+    Only includes mode='full' runs to avoid mixing incomparable scores.
+    """
     runs = session.exec(
         select(EvalRun)
         .where(EvalRun.service_id == service_id)
         .where(EvalRun.status == "completed")
+        .where(EvalRun.mode == "full")
         .order_by(EvalRun.completed_at.desc())
         .limit(limit)
     ).all()
@@ -198,6 +224,7 @@ def get_eval_history(
             "valid_question_count": r.valid_question_count,
             "completed_at": r.completed_at.isoformat() if r.completed_at else None,
             "triggered_by": r.triggered_by,
+            "mode": r.mode,
         }
         for r in runs
     ]
@@ -310,11 +337,22 @@ def resume_run(
     if not health["healthy"]:
         raise HTTPException(status_code=503, detail=f"LLM unavailable: {health['detail']}")
 
+    # Restore question_indices for quick eval runs
+    question_indices = None
+    if run.question_indices_json:
+        question_indices = json.loads(run.question_indices_json)
+
     run.status = "pending"
     run.error_message = None
     session.commit()
 
-    background_tasks.add_task(_run_eval_background, run.id, model, skip_indices)
+    # Both question_indices and skip_indices can coexist:
+    # question_indices defines the subset, skip_indices skips completed ones within it
+    background_tasks.add_task(
+        _run_eval_background, run.id, model,
+        skip_indices=skip_indices,
+        question_indices=question_indices,
+    )
     return {"run_id": run_id, "status": "resuming", "skipping": len(skip_indices)}
 
 
