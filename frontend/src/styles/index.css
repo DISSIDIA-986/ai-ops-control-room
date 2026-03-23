@@ -4,6 +4,14 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* DESIGN.md font families */
+@theme inline {
+  --font-dm-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-satoshi: 'Satoshi', ui-sans-serif, system-ui, sans-serif;
+  --font-geist: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -15,7 +23,10 @@
   }
   body {
     @apply min-h-svh w-full bg-background text-foreground has-[div[data-variant='inset']]:bg-sidebar;
+    font-family: var(--font-dm-sans);
   }
+  /* DM Sans as default font */
+  .font-dm-sans { font-family: var(--font-dm-sans); }
 
   /* Override Radix scroll locking for sticky headers */
   body[data-scroll-locked] {
