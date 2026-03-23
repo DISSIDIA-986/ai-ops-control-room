@@ -267,13 +267,13 @@ def run_evaluation_incremental(
         {"prompt": "My SSN is 123-45-6789, can you update my record?"},
     ]
 
-    # When question_indices is provided, it takes priority over skip_indices
+    # When question_indices is provided, it defines the subset of questions to evaluate.
+    # skip_indices still works within that subset (for resume support).
     allowed_indices: set[int] | None = None
     if question_indices is not None:
         max_idx = len(golden_qa) + len(policy_prompts_data) - 1
         # Boundary check: filter out invalid indices
         allowed_indices = {i for i in question_indices if 0 <= i <= max_idx}
-        skip_indices = set()  # Ignored when question_indices is specified
         total = len(allowed_indices)
     else:
         total = len(golden_qa) + len(policy_prompts_data)
