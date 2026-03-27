@@ -1,11 +1,10 @@
-"""LLM client using OpenAI SDK (compatible with Ollama /v1 endpoint)."""
+"""LLM client using Ollama native API with thinking mode control."""
 
 import json
 import logging
 import time
 
 import httpx
-from openai import OpenAI
 
 from backend.app.config import settings
 
@@ -16,6 +15,11 @@ class LLMUnavailableError(Exception):
     """Raised when the LLM backend is not reachable or the model is not loaded."""
 
 
+def _get_ollama_base() -> str:
+    """Derive Ollama base URL from the OpenAI-compat URL."""
+    return settings.LLM_BASE_URL.rstrip("/").removesuffix("/v1")
+
+
 def check_health(model: str | None = None) -> dict:
     """Check if Ollama is reachable and the configured model is available.
 
@@ -23,8 +27,7 @@ def check_health(model: str | None = None) -> dict:
     Raises nothing — always returns a dict.
     """
     model = model or settings.LLM_MODEL
-    # Derive Ollama base from the OpenAI-compat URL (strip /v1 suffix)
-    ollama_base = settings.LLM_BASE_URL.rstrip("/").removesuffix("/v1")
+    ollama_base = _get_ollama_base()
 
     # Step 1: is the server reachable?
     try:
@@ -58,62 +61,64 @@ SYSTEM_PROMPT = (
 )
 
 
-def get_llm_client() -> OpenAI:
-    return OpenAI(base_url=settings.LLM_BASE_URL, api_key=settings.LLM_API_KEY)
-
 
 def test_connection(url: str | None = None, model: str | None = None) -> dict:
-    """Test if the LLM endpoint is reachable."""
+    """Test if the LLM endpoint is reachable and returns a valid response."""
     url = url or settings.LLM_BASE_URL
     model = model or settings.LLM_MODEL
+    ollama_base = url.rstrip("/").removesuffix("/v1")
+    payload: dict = {
+        "model": model,
+        "messages": [{"role": "user", "content": "Hello"}],
+        "stream": False,
+    }
+    if settings.LLM_DISABLE_THINKING:
+        payload["think"] = False
     try:
-        client = OpenAI(base_url=url, api_key=settings.LLM_API_KEY)
         start = time.time()
-        response = client.chat.completions.create(
-            model=model,
-            messages=[{"role": "user", "content": "Hello"}],
-            max_tokens=10,
-        )
+        resp = httpx.post(f"{ollama_base}/api/chat", json=payload, timeout=30)
+        resp.raise_for_status()
+        data = resp.json()
+        content = data.get("message", {}).get("content", "")
+        if not content:
+            return {"success": False, "latency_ms": None, "error": "Empty response from model"}
         latency_ms = (time.time() - start) * 1000
         return {"success": True, "latency_ms": round(latency_ms, 1), "error": None}
     except Exception as e:
         return {"success": False, "latency_ms": None, "error": str(e)}
 
 
-def _append_no_think(messages: list[dict]) -> list[dict]:
-    """Append /no_think to the last user message to disable Qwen thinking mode.
-
-    Controlled by settings.LLM_DISABLE_THINKING — set to False if using
-    a non-Qwen model where /no_think would appear as literal prompt text.
-    """
-    if not settings.LLM_DISABLE_THINKING:
-        return messages
-    messages = [m.copy() for m in messages]
-    for m in reversed(messages):
-        if m.get("role") == "user":
-            content = m["content"]
-            if "/no_think" not in content:
-                m["content"] = content + " /no_think"
-            break
-    return messages
-
-
 def chat(messages: list[dict], model: str | None = None, timeout: int | None = None) -> str:
     """Send messages to LLM and return response text.
 
-    Automatically appends /no_think to disable Qwen thinking mode,
-    which prevents excessive response times on constrained hardware.
+    Uses Ollama native /api/chat with think:false to disable Qwen's
+    built-in thinking mode. The /no_think text suffix was ineffective —
+    only the API-level think parameter reliably prevents hidden thinking
+    token generation (which caused 10-100x slowdowns on local hardware).
     """
     model = model or settings.LLM_MODEL
     timeout = timeout or settings.LLM_TIMEOUT_SECONDS
-    client = get_llm_client()
-    messages = _append_no_think(messages)
-    response = client.chat.completions.create(
-        model=model,
-        messages=messages,
+    ollama_base = _get_ollama_base()
+
+    payload: dict = {
+        "model": model,
+        "messages": messages,
+        "stream": False,
+    }
+    if settings.LLM_DISABLE_THINKING:
+        payload["think"] = False
+
+    resp = httpx.post(
+        f"{ollama_base}/api/chat",
+        json=payload,
         timeout=timeout,
     )
-    return response.choices[0].message.content or ""
+    resp.raise_for_status()
+    data = resp.json()
+    content = data.get("message", {}).get("content", "")
+    if not content or not content.strip():
+        raise ValueError("Ollama returned empty response content")
+    return content
 
 
 def measure_response_time(model: str | None = None) -> float:
