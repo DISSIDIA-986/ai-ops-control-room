@@ -173,6 +173,8 @@ def compare_runs(
             "is_error": r.is_error,
             "actual_response": r.actual_response[:200] if r.actual_response else None,
             "response_time_ms": r.response_time_ms,
+            "scoring_method": r.scoring_method,
+            "judge_reason": r.judge_reason,
         }
 
     comparison = []
@@ -264,6 +266,12 @@ def get_run_questions(
             "retry_count": r.retry_count,
             "pii_detected": r.pii_detected,
             "response_time_ms": r.response_time_ms,
+            "scoring_method": r.scoring_method,
+            "judge_reason": r.judge_reason,
+            "judge_details": json.loads(r.judge_details_json) if r.judge_details_json else None,
+            "judge_confidence": r.judge_confidence,
+            "policy_category": r.policy_category,
+            "golden_quality_flag": r.golden_quality_flag,
             "completed_at": r.completed_at.isoformat() if r.completed_at else None,
         }
         for r in results
