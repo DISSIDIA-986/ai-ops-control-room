@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useServices } from '@/hooks/use-services'
 import { useMetrics, useEvaluations, useDriftStatus } from '@/hooks/use-metrics'
 import {
@@ -502,9 +502,8 @@ export function Dashboard() {
                   </TableHeader>
                   <TableBody>
                     {questions.map((q: any) => (
-                      <>
+                      <Fragment key={q.question_index}>
                         <TableRow
-                          key={q.question_index}
                           className={`cursor-pointer hover:bg-muted/50 ${q.is_error ? 'bg-destructive/5' : ''}`}
                           onClick={() => setExpandedQuestion(expandedQuestion === q.question_index ? null : q.question_index)}
                         >
@@ -666,7 +665,7 @@ export function Dashboard() {
                             </TableCell>
                           </TableRow>
                         )}
-                      </>
+                      </Fragment>
                     ))}
                   </TableBody>
                 </Table>
