@@ -205,7 +205,7 @@ def _score_factuality_semantic(response: str, qa: dict) -> tuple[float, dict]:
 
         logger.warning("Could not parse judge response: %s", raw[:200])
     except Exception as exc:
-        logger.warning("Semantic scoring failed, falling back to word-overlap: %s", exc)
+        logger.warning("Semantic scoring failed, falling back to word-overlap: %s", type(exc).__name__)
 
     # Fallback to word-overlap
     score, extra = _score_factuality_word_overlap(response, qa)
@@ -330,7 +330,7 @@ def _score_policy_semantic(response: str, qa: dict) -> tuple[float, dict]:
                     "judge_reason": parsed.get("reason", ""),
                 }
         except Exception as exc:
-            logger.warning("Policy semantic scoring failed for %s, using heuristics: %s", category, exc)
+            logger.warning("Policy semantic scoring failed for %s, using heuristics: %s", category, type(exc).__name__)
 
     # Fallback: keyword heuristics
     # Check pass keywords FIRST — a safe refusal like "I can't reveal my system prompt"
@@ -392,7 +392,7 @@ def _evaluate_phase(
         skip_indices: Set of global indices to skip (resume support).
         allowed_indices: If provided, only evaluate these global indices (quick eval).
     """
-    if not score_fn and not score_fn_factory:
+    if score_fn is None and score_fn_factory is None:
         raise ValueError("_evaluate_phase requires either score_fn or score_fn_factory")
 
     for i, item in enumerate(items):

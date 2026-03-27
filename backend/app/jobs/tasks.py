@@ -14,7 +14,7 @@ from backend.app.llm.client import check_health
 from backend.app.models.service import Service
 from backend.app.models.eval_run import EvalRun, EvalQuestionResult
 from backend.app.services.telemetry import generate_metrics
-from backend.app.services.eval_harness import run_evaluation_incremental
+from backend.app.services.eval_harness import run_evaluation_incremental, load_golden_qa, POLICY_PROMPTS_COUNT
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +82,7 @@ def _find_resumable_run(service_id: int, session: Session) -> EvalRun | None:
         .where(EvalQuestionResult.run_id == run.id)
     ).all()
 
-    total = run.total_questions or 36
+    total = run.total_questions or (len(load_golden_qa()) + POLICY_PROMPTS_COUNT)
     if 0 < len(completed) < total:
         return run
 
