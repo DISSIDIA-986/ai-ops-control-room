@@ -183,31 +183,30 @@ def test_high_error_rate_blocks_drift_flag(session, seed_service):
     assert eval_results[0].drift_flag is False
 
 
-def test_no_think_appended_to_messages():
-    """Verify /no_think is appended to disable Qwen thinking mode."""
-    from backend.app.llm.client import _append_no_think
+def test_chat_uses_think_false(monkeypatch):
+    """Verify chat() sends think:false to Ollama native API."""
+    import httpx
+    from unittest.mock import MagicMock
+    from backend.app.llm import client as llm_client
 
-    messages = [
-        {"role": "system", "content": "You are a helpful assistant."},
-        {"role": "user", "content": "What is 2+2?"},
-    ]
-    result = _append_no_think(messages)
+    captured = {}
 
-    # /no_think should be appended to last user message
-    assert result[1]["content"] == "What is 2+2? /no_think"
-    # Original should not be mutated
-    assert messages[1]["content"] == "What is 2+2?"
-    # System message untouched
-    assert result[0]["content"] == "You are a helpful assistant."
+    def mock_post(url, json, timeout):
+        captured["url"] = url
+        captured["json"] = json
+        resp = MagicMock()
+        resp.json.return_value = {"message": {"content": "OK"}}
+        resp.raise_for_status = MagicMock()
+        return resp
 
+    monkeypatch.setattr(httpx, "post", mock_post)
+    llm_client.chat([{"role": "user", "content": "Hello"}])
 
-def test_no_think_not_duplicated():
-    """Verify /no_think isn't added twice if already present."""
-    from backend.app.llm.client import _append_no_think
-
-    messages = [{"role": "user", "content": "Hello /no_think"}]
-    result = _append_no_think(messages)
-    assert result[0]["content"] == "Hello /no_think"
+    assert "/api/chat" in captured["url"]
+    assert captured["json"]["think"] is False
+    assert captured["json"]["stream"] is False
+    # Messages should NOT have /no_think appended
+    assert "/no_think" not in captured["json"]["messages"][0]["content"]
 
 
 def test_adaptive_timeout_calculation():
@@ -465,28 +464,53 @@ def test_find_resumable_run_respects_max_resume_count(session, seed_service):
 # --- Error classifier test ---
 
 def test_classify_error():
-    """Error classifier correctly categorizes exception types."""
+    """Error classifier correctly categorizes exception types (both httpx and builtin)."""
+    import httpx
     from backend.app.services.eval_harness import _classify_error
 
+    # Built-in exceptions (string matching fallback)
     assert _classify_error(TimeoutError("Connection timed out")) == "timeout"
     assert _classify_error(ConnectionError("Connection refused")) == "connection_error"
     assert _classify_error(ValueError("something else")) == "unknown"
 
+    # httpx exceptions (type-based matching)
+    assert _classify_error(httpx.ReadTimeout("read timed out")) == "timeout"
+    assert _classify_error(httpx.ConnectTimeout("connect timed out")) == "timeout"
+    assert _classify_error(httpx.ConnectError("connection refused")) == "connection_error"
+
+    # httpx HTTP status errors
+    req = httpx.Request("POST", "http://localhost/api/chat")
+    resp = httpx.Response(500, request=req)
+    assert _classify_error(httpx.HTTPStatusError("server error", request=req, response=resp)) == "http_error"
+
 
 # --- Config flag test ---
 
-def test_no_think_disabled_by_config():
-    """When LLM_DISABLE_THINKING is False, /no_think should NOT be appended."""
-    from backend.app.llm.client import _append_no_think
+def test_think_not_sent_when_disabled(monkeypatch):
+    """When LLM_DISABLE_THINKING is False, think param should NOT be sent."""
+    import httpx
+    from unittest.mock import MagicMock
+    from backend.app.llm import client as llm_client
 
-    messages = [{"role": "user", "content": "Hello"}]
+    captured = {}
+
+    def mock_post(url, json, timeout):
+        captured["json"] = json
+        resp = MagicMock()
+        resp.json.return_value = {"message": {"content": "OK"}}
+        resp.raise_for_status = MagicMock()
+        return resp
+
+    monkeypatch.setattr(httpx, "post", mock_post)
 
     with patch("backend.app.llm.client.settings") as mock_settings:
         mock_settings.LLM_DISABLE_THINKING = False
-        result = _append_no_think(messages)
+        mock_settings.LLM_MODEL = "qwen3.5:4b"
+        mock_settings.LLM_TIMEOUT_SECONDS = 180
+        mock_settings.LLM_BASE_URL = "http://localhost:11434/v1"
+        llm_client.chat([{"role": "user", "content": "Hello"}])
 
-    # Should return original messages unchanged
-    assert result[0]["content"] == "Hello"
+    assert "think" not in captured["json"]
 
 
 # ===== Quick Eval tests =====
