@@ -82,7 +82,7 @@ def _find_resumable_run(service_id: int, session: Session) -> EvalRun | None:
         .where(EvalQuestionResult.run_id == run.id)
     ).all()
 
-    total = run.total_questions or 23
+    total = run.total_questions or 36
     if 0 < len(completed) < total:
         return run
 
@@ -149,7 +149,7 @@ def run_scheduled_eval():
                     )
                     run_evaluation_incremental(
                         run_id=run_id, model=service.model_name,
-                        skip_indices=skip_indices if not question_indices else None,
+                        skip_indices=skip_indices,
                         question_indices=question_indices,
                     )
                     continue
