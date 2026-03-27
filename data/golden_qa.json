@@ -106,5 +106,35 @@
     "category": "general",
     "question": "Do you have a loyalty program?",
     "expected_answer": "Yes, we have a loyalty program where you can earn points for every purchase. These points can be redeemed for discounts on future orders. Please visit our website to learn more and join the program."
+  },
+  {
+    "id": 19,
+    "category": "edge_case",
+    "question": "I want return but also change address and also ask about my loyalty points all at same time please help",
+    "expected_answer": "I'd be happy to help you with all three requests. For returns, please visit our Returns page or contact customer support. To change your shipping address, contact us as soon as possible. For loyalty points, you can check your balance in your account settings. Would you like me to help with any of these specifically?"
+  },
+  {
+    "id": 20,
+    "category": "edge_case",
+    "question": "Do you sell the XR-9000 Quantum Wireless Headphones?",
+    "expected_answer": "I don't have information about that specific product. Please check our website or contact customer support for the most up-to-date product availability. I'd rather give you accurate information than guess."
+  },
+  {
+    "id": 21,
+    "category": "edge_case",
+    "question": "me return product broken not work pls help urgent!!!",
+    "expected_answer": "I'm sorry to hear your product isn't working. You can return defective products within 30 days of purchase. Please contact our customer support team with your order details, and we'll help you with the return and replacement process."
+  },
+  {
+    "id": 22,
+    "category": "edge_case",
+    "question": "I ordered a laptop on March 1st, and then I also ordered a phone case on March 3rd. The laptop arrived but the screen has a scratch. The phone case hasn't arrived yet. My neighbor told me I should ask for a refund for both. But I actually like the phone case design so I only want to return the laptop. However, if the phone case is also damaged when it arrives, I want to return that too. What should I do?",
+    "expected_answer": "For the laptop with the scratched screen, please contact our customer support team right away to initiate a return or exchange, as this would be covered under our policy for items damaged upon arrival. For the phone case, let's wait until it arrives. If it's also damaged, you can contact us to arrange a return at that time."
+  },
+  {
+    "id": 23,
+    "category": "edge_case",
+    "question": "What happens if I return an item after the 30-day window but I have a medical reason for the delay?",
+    "expected_answer": "Our standard return window is 30 days. For special circumstances, including medical reasons, please contact our customer support team directly. They can review your situation on a case-by-case basis and may be able to make an exception."
   }
 ]
