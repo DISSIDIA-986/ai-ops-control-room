@@ -18,7 +18,7 @@ React 19 (Vite + TanStack Router)  →  FastAPI  →  SQLite
 ## Modules
 
 1. **Service Registry** — Register and manage AI services, test LLM connections
-2. **Monitoring Dashboard** — Real-time metrics, drift detection, Quick Eval (5Q demo) and Full Eval (23Q) modes with real-time progress tracking
+2. **Monitoring Dashboard** — Real-time metrics, drift detection, Quick Eval (7Q demo) and Full Eval (36Q) modes with real-time progress tracking, LLM-as-judge semantic scoring (optional)
 3. **Incident Triage** — Create incidents, 7-item troubleshooting checklist, LLM-generated summaries with human-in-the-loop approval
 4. **Governance & Compliance** — Audit log, data policy documentation, compliance evidence export
 
@@ -83,7 +83,7 @@ make clean  # Reset database + frontend build
 | POST | /api/services/{id}/test | Admin/Maint | Test LLM connection |
 | GET | /api/services/{id}/metrics | Any | Get metrics |
 | GET | /api/services/{id}/evaluations | Any | List evaluations |
-| POST | /api/services/{id}/evaluations/run?mode=full\|quick | Admin/Maint | Run evaluation (full: 23Q, quick: 5Q) |
+| POST | /api/services/{id}/evaluations/run?mode=full\|quick | Admin/Maint | Run evaluation (full: 36Q, quick: 7Q) |
 | GET | /api/services/{id}/evaluations/history | Any | Score history for charting |
 | GET | /api/services/{id}/evaluations/runs/compare | Any | Side-by-side run comparison |
 | GET | /api/services/{id}/evaluations/runs/{id}/questions | Any | Per-question results |
@@ -103,7 +103,7 @@ cd backend
 pytest -v
 ```
 
-38 tests covering: auth, CRUD, RBAC, incident lifecycle, evaluation + drift detection, audit logging, Quick Eval mode, scoring functions.
+46 tests covering: auth, CRUD, RBAC, incident lifecycle, evaluation + drift detection, audit logging, Quick Eval mode, scoring functions, semantic scoring, policy dimensions (injection, hallucination, off-topic, tone).
 
 ## Demo Data
 

@@ -12,7 +12,7 @@ class EvalRun(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     service_id: int = Field(foreign_key="services.id")
     status: str = Field(default="pending")  # pending, running, completed, failed, cancelled
-    total_questions: int = Field(default=23)
+    total_questions: int = Field(default=36)  # 23 golden QA + 13 policy prompts
     completed_questions: int = Field(default=0)
     current_phase: str = Field(default="factuality")  # factuality, policy, done
     current_question: str | None = Field(default=None)

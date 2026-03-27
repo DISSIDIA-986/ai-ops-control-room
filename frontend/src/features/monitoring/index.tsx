@@ -309,13 +309,13 @@ export function Dashboard() {
               onClick={() => startEval.mutate('quick')}
               disabled={startEval.isPending || !!isRunning || !serviceId}
             >
-              Quick Eval (5Q)
+              Quick Eval (7Q)
             </Button>
             <Button
               onClick={() => startEval.mutate('full')}
               disabled={startEval.isPending || !!isRunning || !serviceId}
             >
-              {isRunning ? 'Running...' : 'Full Eval (23Q)'}
+              {isRunning ? 'Running...' : 'Full Eval (36Q)'}
             </Button>
           </div>
         </div>
