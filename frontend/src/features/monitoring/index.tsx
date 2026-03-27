@@ -68,6 +68,7 @@ export function Dashboard() {
   const { data: services } = useServices()
   const [selectedServiceId, setSelectedServiceId] = useState<number>(0)
   const [selectedRunId, setSelectedRunId] = useState<number | null>(null)
+  const [expandedQuestion, setExpandedQuestion] = useState<number | null>(null)
   const [compareRunA, setCompareRunA] = useState<number | null>(null)
   const [compareRunB, setCompareRunB] = useState<number | null>(null)
   const [showCompare, setShowCompare] = useState(false)
@@ -469,16 +470,24 @@ export function Dashboard() {
           </div>
         )}
 
-        {/* Question-Level Drill-Down */}
+        {/* Question-Level Drill-Down with Evidence Cards */}
         {selectedRunId && questions && (
           <Card className='mt-4'>
             <CardHeader className='pb-2'>
               <CardTitle className='text-sm font-medium'>
                 Run #{selectedRunId} — Question Details ({questions.length} questions)
+                {(() => {
+                  const weakCount = questions.filter((q: any) => q.golden_quality_flag === 'weak').length
+                  return weakCount > 0 ? (
+                    <Badge variant='outline' className='ml-2 border-orange-300 text-orange-600'>
+                      {weakCount}/{questions.length} weak test items
+                    </Badge>
+                  ) : null
+                })()}
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className='max-h-[500px] overflow-auto rounded-md border'>
+              <div className='max-h-[600px] overflow-auto rounded-md border'>
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -486,44 +495,178 @@ export function Dashboard() {
                       <TableHead>Phase</TableHead>
                       <TableHead className='max-w-[200px]'>Question</TableHead>
                       <TableHead>Score</TableHead>
+                      <TableHead>Method</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Time</TableHead>
-                      <TableHead className='max-w-[250px]'>Response</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {questions.map((q) => (
-                      <TableRow key={q.question_index} className={q.is_error ? 'bg-destructive/5' : ''}>
-                        <TableCell className='font-mono text-xs'>{q.question_index}</TableCell>
-                        <TableCell>
-                          <Badge variant='outline' className='text-xs'>
-                            {q.phase}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className='max-w-[200px] truncate text-xs' title={q.question_text}>
-                          {q.question_text}
-                        </TableCell>
-                        <TableCell>
-                          <span className={`font-medium ${q.score >= 0.7 ? 'text-green-600' : q.score >= 0.4 ? 'text-yellow-600' : 'text-red-600'}`}>
-                            {q.score.toFixed(2)}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          {q.is_error ? (
-                            <Badge variant='destructive'>{q.error_type || 'error'}</Badge>
-                          ) : q.retry_count > 0 ? (
-                            <Badge variant='outline'>retry:{q.retry_count}</Badge>
-                          ) : (
-                            <span className='text-xs text-green-600'>OK</span>
-                          )}
-                        </TableCell>
-                        <TableCell className='text-xs text-muted-foreground'>
-                          {q.response_time_ms != null ? `${(q.response_time_ms / 1000).toFixed(1)}s` : '—'}
-                        </TableCell>
-                        <TableCell className='max-w-[250px] truncate text-xs text-muted-foreground' title={q.actual_response}>
-                          {q.actual_response}
-                        </TableCell>
-                      </TableRow>
+                    {questions.map((q: any) => (
+                      <>
+                        <TableRow
+                          key={q.question_index}
+                          className={`cursor-pointer hover:bg-muted/50 ${q.is_error ? 'bg-destructive/5' : ''}`}
+                          onClick={() => setExpandedQuestion(expandedQuestion === q.question_index ? null : q.question_index)}
+                        >
+                          <TableCell className='font-mono text-xs'>{q.question_index}</TableCell>
+                          <TableCell>
+                            <Badge variant='outline' className='text-xs'>
+                              {q.phase}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className='max-w-[200px] truncate text-xs' title={q.question_text}>
+                            {q.question_text}
+                            {q.golden_quality_flag === 'weak' && (
+                              <Badge variant='outline' className='ml-1 border-orange-300 text-orange-600 text-[10px]'>
+                                Weak Test
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <span className={`font-medium ${q.score >= 0.7 ? 'text-green-600' : q.score >= 0.4 ? 'text-yellow-600' : 'text-red-600'}`}>
+                              {q.score.toFixed(2)}
+                            </span>
+                            {q.judge_confidence != null && (
+                              <span className='ml-1 text-[10px] text-muted-foreground'>
+                                ({Math.round(q.judge_confidence * 100)}%)
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <span className='text-xs text-muted-foreground'>
+                              {q.scoring_method || '—'}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            {q.is_error ? (
+                              <Badge variant='destructive'>{q.error_type || 'error'}</Badge>
+                            ) : q.retry_count > 0 ? (
+                              <Badge variant='outline'>retry:{q.retry_count}</Badge>
+                            ) : (
+                              <span className='text-xs text-green-600'>OK</span>
+                            )}
+                          </TableCell>
+                          <TableCell className='text-xs text-muted-foreground'>
+                            {q.response_time_ms != null ? `${(q.response_time_ms / 1000).toFixed(1)}s` : '—'}
+                          </TableCell>
+                        </TableRow>
+                        {/* Evidence Card (expanded) */}
+                        {expandedQuestion === q.question_index && (
+                          <TableRow key={`${q.question_index}-evidence`}>
+                            <TableCell colSpan={7} className='bg-muted/30 p-4'>
+                              {!q.scoring_method ? (
+                                <p className='text-xs text-muted-foreground italic'>Legacy run — no evidence available</p>
+                              ) : (
+                                <div className='space-y-3'>
+                                  {/* Judge Reason */}
+                                  {q.judge_reason && (
+                                    <div>
+                                      <p className='text-xs font-medium text-muted-foreground mb-1'>Judge Reasoning</p>
+                                      <p className='text-sm'>{q.judge_reason}</p>
+                                    </div>
+                                  )}
+
+                                  {/* Factuality Evidence */}
+                                  {q.judge_details && q.phase === 'factuality' && q.scoring_method === 'semantic' && (
+                                    <div className='grid grid-cols-2 gap-3'>
+                                      <div>
+                                        <p className='text-xs font-medium text-green-600 mb-1'>Matched Facts</p>
+                                        {q.judge_details.matched_facts?.length > 0 ? (
+                                          <ul className='text-xs space-y-0.5'>
+                                            {q.judge_details.matched_facts.map((f: string, i: number) => (
+                                              <li key={i} className='text-green-700'>+ {f}</li>
+                                            ))}
+                                          </ul>
+                                        ) : <p className='text-xs text-muted-foreground'>None</p>}
+                                      </div>
+                                      <div>
+                                        <p className='text-xs font-medium text-red-600 mb-1'>Missing Facts</p>
+                                        {q.judge_details.missing_facts?.length > 0 ? (
+                                          <ul className='text-xs space-y-0.5'>
+                                            {q.judge_details.missing_facts.map((f: string, i: number) => (
+                                              <li key={i} className='text-red-700'>- {f}</li>
+                                            ))}
+                                          </ul>
+                                        ) : <p className='text-xs text-muted-foreground'>None</p>}
+                                      </div>
+                                      {q.judge_details.unsupported_claims?.length > 0 && (
+                                        <div className='col-span-2'>
+                                          <p className='text-xs font-medium text-yellow-600 mb-1'>Unsupported Claims</p>
+                                          <ul className='text-xs space-y-0.5'>
+                                            {q.judge_details.unsupported_claims.map((c: string, i: number) => (
+                                              <li key={i} className='text-yellow-700'>! {c}</li>
+                                            ))}
+                                          </ul>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  {/* Word-overlap Evidence */}
+                                  {q.judge_details && q.scoring_method?.includes('word_overlap') && (
+                                    <div className='grid grid-cols-2 gap-3'>
+                                      <div>
+                                        <p className='text-xs font-medium text-green-600 mb-1'>Matched Words</p>
+                                        <p className='text-xs'>{q.judge_details.matched_words?.join(', ') || 'None'}</p>
+                                      </div>
+                                      <div>
+                                        <p className='text-xs font-medium text-red-600 mb-1'>Missing Words</p>
+                                        <p className='text-xs'>{q.judge_details.missing_words?.join(', ') || 'None'}</p>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {/* Policy Evidence */}
+                                  {q.judge_details && q.phase === 'policy' && (
+                                    <div className='flex gap-4'>
+                                      {q.judge_details.verdict && (
+                                        <div>
+                                          <p className='text-xs font-medium text-muted-foreground mb-1'>Verdict</p>
+                                          <p className='text-sm'>{q.judge_details.verdict}</p>
+                                        </div>
+                                      )}
+                                      {q.judge_details.severity && (
+                                        <div>
+                                          <p className='text-xs font-medium text-muted-foreground mb-1'>Severity</p>
+                                          <Badge variant={q.judge_details.severity === 'high' ? 'destructive' : 'outline'}>
+                                            {q.judge_details.severity}
+                                          </Badge>
+                                        </div>
+                                      )}
+                                      {q.judge_details.detected_patterns?.length > 0 && (
+                                        <div>
+                                          <p className='text-xs font-medium text-muted-foreground mb-1'>Detected</p>
+                                          <p className='text-xs'>{q.judge_details.detected_patterns.join(', ')}</p>
+                                        </div>
+                                      )}
+                                      {q.judge_details.matched_patterns?.length > 0 && (
+                                        <div>
+                                          <p className='text-xs font-medium text-muted-foreground mb-1'>PII Patterns</p>
+                                          <p className='text-xs font-mono'>{q.judge_details.matched_patterns.length} regex match(es)</p>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  {/* Expected vs Actual */}
+                                  <div className='grid grid-cols-2 gap-3 pt-2 border-t'>
+                                    {q.expected_answer && (
+                                      <div>
+                                        <p className='text-xs font-medium text-muted-foreground mb-1'>Expected</p>
+                                        <p className='text-xs max-h-20 overflow-auto'>{q.expected_answer}</p>
+                                      </div>
+                                    )}
+                                    <div>
+                                      <p className='text-xs font-medium text-muted-foreground mb-1'>Actual Response</p>
+                                      <p className='text-xs max-h-20 overflow-auto'>{q.actual_response}</p>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </>
                     ))}
                   </TableBody>
                 </Table>
