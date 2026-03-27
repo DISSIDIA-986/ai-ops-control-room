@@ -15,7 +15,9 @@ from backend.app.models.service import Service
 from backend.app.models.eval_result import EvalResult, EvalResultRead
 from backend.app.models.eval_run import EvalRun, EvalRunRead, EvalQuestionResult
 from backend.app.llm.client import check_health
-from backend.app.services.eval_harness import run_evaluation_incremental, QUICK_EVAL_INDICES
+from backend.app.services.eval_harness import (
+    run_evaluation_incremental, QUICK_EVAL_INDICES, load_golden_qa, POLICY_PROMPTS_COUNT,
+)
 
 router = APIRouter(prefix="/api/services/{service_id}/evaluations", tags=["evaluations"])
 
@@ -72,7 +74,7 @@ def run_evaluation(
     """Launch evaluation in background. Returns 202 with run_id for polling.
 
     Args:
-        mode: "full" (23 questions) or "quick" (5 representative questions for demo).
+        mode: "full" (all questions) or "quick" (7 representative questions for demo).
     """
     service = session.get(Service, service_id)
     if not service or service.is_deleted:
@@ -93,13 +95,14 @@ def run_evaluation(
         raise HTTPException(status_code=409, detail="Evaluation already in progress")
 
     question_indices = QUICK_EVAL_INDICES if mode == "quick" else None
+    full_total = len(load_golden_qa()) + POLICY_PROMPTS_COUNT
 
     run = EvalRun(
         service_id=service_id,
         status="pending",
         triggered_by="manual",
         mode=mode,
-        total_questions=len(question_indices) if question_indices else 23,
+        total_questions=len(question_indices) if question_indices else full_total,
         question_indices_json=json.dumps(question_indices) if question_indices else None,
         started_at=datetime.now(timezone.utc),
     )
@@ -326,7 +329,8 @@ def resume_run(
     ).all()
     skip_indices = set(existing)
 
-    if len(skip_indices) >= (run.total_questions or 23):
+    full_total = len(load_golden_qa()) + POLICY_PROMPTS_COUNT
+    if len(skip_indices) >= (run.total_questions or full_total):
         raise HTTPException(status_code=400, detail="All questions already completed")
 
     service = session.get(Service, service_id)
