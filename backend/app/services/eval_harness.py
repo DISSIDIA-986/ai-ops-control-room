@@ -2,7 +2,7 @@
 
 Features:
 - Adaptive timeout calibrated from warm-up probe
-- Thinking mode disabled via /no_think
+- Thinking mode disabled via Ollama think:false API parameter
 - Per-question retry with cooldown and health check
 - Error-aware scoring: errors excluded from averages
 - Error-rate guard: runs with >50% errors marked failed (no drift flag created)
@@ -81,7 +81,20 @@ def _deduplicate_results(results: list[EvalQuestionResult]) -> list[EvalQuestion
 
 
 def _classify_error(exc: Exception) -> str:
-    """Classify an exception into an error type."""
+    """Classify an exception into an error type.
+
+    Checks both httpx exception types and string patterns for compatibility
+    with different HTTP client backends.
+    """
+    import httpx as _httpx
+
+    if isinstance(exc, (_httpx.TimeoutException, TimeoutError)):
+        return "timeout"
+    if isinstance(exc, (_httpx.ConnectError, ConnectionError)):
+        return "connection_error"
+    if isinstance(exc, _httpx.HTTPStatusError):
+        return "http_error"
+
     exc_str = str(exc).lower()
     if "timeout" in exc_str or "timed out" in exc_str:
         return "timeout"
