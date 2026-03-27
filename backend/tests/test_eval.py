@@ -587,15 +587,15 @@ def test_get_factuality_scorer_routing():
 
     with patch("backend.app.services.eval_harness.settings") as mock_settings:
         mock_settings.EVAL_SCORING_METHOD = "semantic"
-        mock_settings.DEEPSEEK_API_KEY = "sk-test"
+        mock_settings.deepseek_api_key = "sk-test"
         assert _get_factuality_scorer() is _score_factuality_semantic
 
         mock_settings.EVAL_SCORING_METHOD = "word_overlap"
-        mock_settings.DEEPSEEK_API_KEY = "sk-test"
+        mock_settings.deepseek_api_key = "sk-test"
         assert _get_factuality_scorer() is _score_factuality_word_overlap
 
         mock_settings.EVAL_SCORING_METHOD = "semantic"
-        mock_settings.DEEPSEEK_API_KEY = ""
+        mock_settings.deepseek_api_key = ""
         assert _get_factuality_scorer() is _score_factuality_word_overlap
 
 
