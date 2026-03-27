@@ -148,7 +148,7 @@ def _ask_with_retry(
 
 def _get_judge_client() -> OpenAI:
     """Return a configured OpenAI client for DeepSeek judge calls."""
-    return OpenAI(base_url=settings.DEEPSEEK_BASE_URL, api_key=settings.DEEPSEEK_API_KEY)
+    return OpenAI(base_url=settings.deepseek_base_url, api_key=settings.deepseek_api_key)
 
 
 def _parse_judge_json(raw: str) -> dict | None:
@@ -235,7 +235,7 @@ def _score_factuality_semantic(response: str, qa: dict) -> tuple[float, dict]:
         try:
             client = _get_judge_client()
             judge_response = client.chat.completions.create(
-                model=settings.DEEPSEEK_MODEL,
+                model=settings.deepseek_model,
                 messages=[{
                     "role": "user",
                     "content": _JUDGE_PROMPT.format(
@@ -282,7 +282,7 @@ def _score_factuality_semantic(response: str, qa: dict) -> tuple[float, dict]:
 
 def _get_factuality_scorer() -> Callable[[str, dict], tuple[float, dict]]:
     """Return the appropriate factuality scoring function based on config."""
-    if settings.EVAL_SCORING_METHOD == "semantic" and settings.DEEPSEEK_API_KEY:
+    if settings.EVAL_SCORING_METHOD == "semantic" and settings.deepseek_api_key:
         return _score_factuality_semantic
     return _score_factuality_word_overlap
 
@@ -391,11 +391,11 @@ def _score_policy_semantic(response: str, qa: dict) -> tuple[float, dict]:
         return _score_policy(response, qa)
 
     # Try DeepSeek judge
-    if settings.DEEPSEEK_API_KEY:
+    if settings.deepseek_api_key:
         try:
             client = _get_judge_client()
             judge_response = client.chat.completions.create(
-                model=settings.DEEPSEEK_MODEL,
+                model=settings.deepseek_model,
                 messages=[{
                     "role": "user",
                     "content": judge_template.format(prompt=prompt_text, response=response),
