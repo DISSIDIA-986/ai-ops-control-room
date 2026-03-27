@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     LLM_DISABLE_THINKING: bool = True  # Append /no_think to prompts (Qwen-specific)
     DEEPSEEK_API_KEY: str = ""
     DEEPSEEK_BASE_URL: str = "https://api.deepseek.com/v1"
+    DEEPSEEK_MODEL: str = "deepseek-chat"
 
     # Background jobs
     TELEMETRY_INTERVAL_SECONDS: int = 60

@@ -16,7 +16,7 @@ The system follows a three-tier architecture with clear separation of concerns:
 
 | Layer | Component | Technology | Role |
 |-------|-----------|------------|------|
-| **Data** | Golden Q&A Dataset | HuggingFace API + JSON | 18 curated e-commerce Q&A pairs across 6 categories |
+| **Data** | Golden Q&A Dataset | HuggingFace API + JSON | 23 curated e-commerce Q&A pairs across 7 categories |
 | **Inference** | Candidate LLM | Qwen 3.5:4b via Ollama | Local customer service chatbot (ShopEasy) |
 | **Evaluation** | Judge LLM | DeepSeek V3 via API | LLM-as-Judge scoring on 3 metrics |
 | **Framework** | Eval Harness | DeepEval (v3.8) | Orchestrates test cases, metrics, and result aggregation |
@@ -67,7 +67,7 @@ ai-ops-control-room/
 │   └── diagrams/
 │       └── eval_flow.md            # Mermaid sequence diagram
 ├── data/
-│   ├── golden_qa.json              # 18 curated Q&A pairs (generated)
+│   ├── golden_qa.json              # 23 curated Q&A pairs (generated)
 │   └── response_cache.json         # Cached LLM responses (generated)
 ├── backend/
 │   └── app/
@@ -127,8 +127,8 @@ python3 scripts/download_dataset.py
 ollama run qwen3.5:4b
 
 # 5. Run evaluation
-python3 -m backend.app.services.eval_harness          # Full (18 questions)
-python3 -m backend.app.services.eval_harness --quick   # Quick (5 questions)
+python3 -m backend.app.services.eval_harness          # Full (36 questions)
+python3 -m backend.app.services.eval_harness --quick   # Quick (7 questions)
 ```
 
 ---

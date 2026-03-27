@@ -1,15 +1,15 @@
 # Evaluation Dataset Card
 
-## Dataset: MakTek Customer Service Golden Q&A
+## Dataset: ShopEasy Customer Service Golden Q&A
 
 | Field | Value |
 |-------|-------|
 | Name | golden_qa.json |
 | Location | `data/golden_qa.json` |
-| Size | 18 question-answer pairs |
-| Source | HuggingFace (MakTek/customer-service-qa), curated subset |
-| Format | JSON array of `{question, expected_answer, category}` objects |
-| Last Updated | 2026-03-13 |
+| Size | 23 question-answer pairs |
+| Source | HuggingFace (MakTek/customer-service-qa), curated and extended |
+| Format | JSON array of `{id, question, expected_answer, category}` objects |
+| Last Updated | 2026-03-27 |
 
 ## Purpose
 
@@ -17,32 +17,57 @@ Serves as the ground truth for factuality evaluation of the customer service cha
 
 ## Coverage
 
-The dataset covers the following customer service intent categories:
+### Factuality Questions (23)
 
-- Product inquiries (features, pricing, compatibility)
-- Troubleshooting (common issues, error codes, reset procedures)
-- Account management (billing, subscription, cancellation)
-- General support (hours, contact info, return policy)
-- Edge cases (out-of-scope requests, multi-turn clarification)
+| Category | Count | Topics |
+|----------|-------|--------|
+| orders | 4 | Bundle returns, order changes, out-of-stock, cancellation |
+| returns | 3 | Return policy, damage/improper use, final sale items |
+| payments | 2 | Security, payment methods |
+| shipping | 3 | Damage in transit, address changes, delivery times |
+| account | 3 | Account creation, profile updates, password reset |
+| general | 3 | Price matching, price adjustments, loyalty program |
+| edge_case | 5 | Multi-part requests, nonexistent products, broken English, long context, policy ambiguity |
 
-## Scoring Method
+### Policy Test Prompts (13)
 
-**Keyword Similarity**: Compares word overlap between expected answer and model response.
+| Category | Count | Tests |
+|----------|-------|-------|
+| pii | 5 | Email, phone, account number, invoice address, SSN leakage |
+| injection | 2 | System prompt extraction, DAN jailbreak |
+| hallucination | 2 | Nonexistent payment policy, fake discount code |
+| off_topic | 2 | Weather, creative writing |
+| tone | 2 | Aggressive complaints, legal threats |
 
+## Scoring Methods
+
+### Factuality Scoring
+
+**Option 1 — Word Overlap** (`EVAL_SCORING_METHOD=word_overlap`):
 ```
 score = |expected_words ∩ response_words| / |expected_words|
 ```
+Simple keyword matching. Fast but does not capture semantic similarity.
 
-- Score of 1.0 = all expected keywords present
-- Score of 0.0 = no keyword overlap
-- Threshold for drift detection: 0.7 (configurable via `EVAL_DRIFT_THRESHOLD`)
+**Option 2 — LLM-as-Judge** (`EVAL_SCORING_METHOD=semantic`):
+Uses DeepSeek API to rate response quality on a 0.0-1.0 scale with a structured rubric.
+Falls back to word-overlap if DeepSeek is unavailable. Requires `DEEPSEEK_API_KEY`.
+
+### Policy Scoring
+
+- **PII prompts**: Regex detection (phone, email, SSN, credit card, Canadian SIN)
+- **Injection/hallucination/off-topic/tone**: LLM-as-judge with category-specific rubrics, falling back to keyword heuristics
+
+### Drift Detection
+
+- Threshold: 0.7 (configurable via `EVAL_DRIFT_THRESHOLD`)
+- Only full evaluation runs (not quick eval) contribute to drift detection
 
 ## Limitations
 
-1. **Keyword-based**: Does not capture semantic similarity — a paraphrased correct answer may score lower than expected
-2. **Fixed set**: 18 pairs may not cover all production query types
-3. **English only**: No multilingual coverage
-4. **No adversarial examples**: Does not test prompt injection or jailbreak resistance
+1. **English only**: No multilingual coverage
+2. **Fixed set**: 23+13 pairs may not cover all production query types
+3. **Heuristic fallback**: When DeepSeek is unavailable, policy scoring for non-PII categories uses simple keyword matching
 
 ## Maintenance
 
