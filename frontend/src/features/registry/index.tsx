@@ -73,6 +73,7 @@ export function Registry() {
   const [serviceToDelete, setServiceToDelete] = useState<{ id: number; name: string } | null>(null)
   const user = useAuthStore((s) => s.auth.user)
   const isViewer = user?.role?.includes('viewer')
+  const isAdmin = user?.role?.includes('admin')
 
   const handleCreate = () => {
     createService.mutate(form, {
@@ -252,17 +253,19 @@ export function Registry() {
                         >
                           Edit
                         </Button>
-                        <Button
-                          size='sm'
-                          variant='destructive'
-                          onClick={() => {
-                            setServiceToDelete({ id: s.id, name: s.name })
-                            setDeleteDialogOpen(true)
-                          }}
-                          className='w-[70px] shrink-0'
-                        >
-                          Delete
-                        </Button>
+                        {isAdmin && (
+                          <Button
+                            size='sm'
+                            variant='destructive'
+                            onClick={() => {
+                              setServiceToDelete({ id: s.id, name: s.name })
+                              setDeleteDialogOpen(true)
+                            }}
+                            className='w-[70px] shrink-0'
+                          >
+                            Delete
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   )}
