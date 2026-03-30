@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import {
   useServices,
   useCreateService,
+  useUpdateService,
   useDeleteService,
   useTestConnection,
 } from '@/hooks/use-services'
@@ -40,7 +41,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import type { ServiceCreate } from '@/types'
+import type { Service, ServiceCreate } from '@/types'
 
 const defaultForm: ServiceCreate = {
   name: '',
@@ -60,10 +61,14 @@ const statusLabels: Record<string, string> = {
 export function Registry() {
   const { data: services, isLoading } = useServices()
   const createService = useCreateService()
+  const updateService = useUpdateService()
   const deleteService = useDeleteService()
   const testConnection = useTestConnection()
   const [open, setOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
   const [form, setForm] = useState<ServiceCreate>(defaultForm)
+  const [editForm, setEditForm] = useState<ServiceCreate>(defaultForm)
+  const [editingService, setEditingService] = useState<Service | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [serviceToDelete, setServiceToDelete] = useState<{ id: number; name: string } | null>(null)
   const user = useAuthStore((s) => s.auth.user)
@@ -93,6 +98,33 @@ export function Registry() {
         }
       },
     })
+  }
+
+  const handleEdit = (service: Service) => {
+    setEditingService(service)
+    setEditForm({
+      name: service.name,
+      owner: service.owner,
+      environment: service.environment,
+      model_name: service.model_name,
+      sensitivity: service.sensitivity,
+      endpoint_url: service.endpoint_url,
+    })
+    setEditOpen(true)
+  }
+
+  const handleUpdate = () => {
+    if (!editingService) return
+    updateService.mutate(
+      { id: editingService.id, data: editForm },
+      {
+        onSuccess: () => {
+          setEditOpen(false)
+          setEditingService(null)
+          setEditForm(defaultForm)
+        },
+      }
+    )
   }
 
   return (
@@ -214,6 +246,14 @@ export function Registry() {
                         </Button>
                         <Button
                           size='sm'
+                          variant='outline'
+                          onClick={() => handleEdit(s)}
+                          className='w-[70px] shrink-0'
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size='sm'
                           variant='destructive'
                           onClick={() => {
                             setServiceToDelete({ id: s.id, name: s.name })
@@ -232,6 +272,55 @@ export function Registry() {
           </Table>
         </div>
       </Main>
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Service</DialogTitle>
+          </DialogHeader>
+          <div className='grid gap-4 py-4'>
+            <div className='grid gap-2'>
+              <Label>Name</Label>
+              <Input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
+            </div>
+            <div className='grid gap-2'>
+              <Label>Owner</Label>
+              <Input value={editForm.owner} onChange={(e) => setEditForm({ ...editForm, owner: e.target.value })} />
+            </div>
+            <div className='grid gap-2'>
+              <Label>Environment</Label>
+              <Select value={editForm.environment} onValueChange={(v) => setEditForm({ ...editForm, environment: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='dev'>Dev</SelectItem>
+                  <SelectItem value='prod'>Prod</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className='grid gap-2'>
+              <Label>Model Name</Label>
+              <Input value={editForm.model_name} onChange={(e) => setEditForm({ ...editForm, model_name: e.target.value })} />
+            </div>
+            <div className='grid gap-2'>
+              <Label>Sensitivity</Label>
+              <Select value={editForm.sensitivity} onValueChange={(v) => setEditForm({ ...editForm, sensitivity: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='public'>Public</SelectItem>
+                  <SelectItem value='internal'>Internal</SelectItem>
+                  <SelectItem value='confidential'>Confidential</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className='grid gap-2'>
+              <Label>Endpoint URL</Label>
+              <Input value={editForm.endpoint_url} onChange={(e) => setEditForm({ ...editForm, endpoint_url: e.target.value })} />
+            </div>
+            <Button onClick={handleUpdate} disabled={updateService.isPending}>
+              {updateService.isPending ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
