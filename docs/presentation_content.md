@@ -2,47 +2,29 @@
 
 ---
 
-### Slide 1: Title  (1 / 15)
+### Slide 1: Title  (1 / 12)
 
 **AI Operations Control Room**
 
-A full-stack platform for monitoring, evaluating, triaging, and governing AI-powered customer service chatbots.
+Monitor, Evaluate, Triage, and Govern AI-Powered Services
 
 Course: ARTI-409-A -- AI Management & Maintenance
 
-Presented by: Jason Niu
+Team: Jason Niu, Trieu Le, Khushal Patel, Sana Dubaliya
+
+Presented by: All
 
 ---
 
-### Slide 2: Agenda  (2 / 15)
-
-1. The Problem
-2. The Solution -- Four Integrated Modules
-3. System Architecture
-4. Service Registry & Monitoring Dashboard
-5. Evaluation Pipeline (Factuality + Policy)
-6. Incident Management Workflow
-7. Governance & Compliance
-8. Security & Access Control
-9. Background Automation & Telemetry
-10. Model Risk Register
-11. Key Design Decisions
-12. Demo Walkthrough
-13. Closing & References
-
-Presented by: Jason Niu
-
----
-
-### Slide 3: The Problem  (3 / 15)
+### Slide 2: The Problem  (2 / 12)
 
 **Deploying AI is easy. Operating AI reliably is hard.**
 
 ! Model drift silently degrades quality -- no alerting, no detection
 ! Incident blind spots -- no structured process when AI misbehaves
 ! Compliance gaps -- no audit trails or evidence for regulators
-! PII leakage risk -- models may inadvertently expose phone, email, SSN
-! Fragmented tooling -- metrics, evaluations, and incidents live in separate silos
+! PII leakage risk -- models may inadvertently expose personal data
+! Black-box evaluations -- scores with no explanation of why
 
 **Result**: Organizations cannot prove their AI systems are safe, accurate, or compliant.
 
@@ -50,348 +32,275 @@ Presented by: Jason Niu
 
 ---
 
-### Slide 4: The Solution  (4 / 15)
+### Slide 3: The Solution  (3 / 12)
 
-**AI Ops Control Room -- Four integrated modules in one platform**
+**Four integrated modules in one platform**
 
-+ Service Registry -> Register, manage, and test AI service connectivity
-+ Monitoring Dashboard -> Real-time KPIs, drift detection, evaluation history
-+ Incident Triage -> Structured troubleshooting with LLM-assisted summaries
++ Service Registry -> Register AI services, test connectivity, manage environments
++ Monitoring Dashboard -> Real-time KPIs, drift detection, evaluation score trends
++ Incident Triage -> 7-item checklist, LLM-assisted summaries, human-in-the-loop approval
 + Governance & Compliance -> Audit logging, data policies, compliance evidence export
-
-**Key differentiator**: Combines MLOps monitoring + incident management + governance in a single unified interface.
 
 | Without Control Room | With Control Room |
 |---------------------|-------------------|
-| Scattered monitoring tools | Single dashboard, 4 KPI cards |
-| Manual incident tracking | 7-item checklist + LLM summaries |
-| No evaluation pipeline | 23-question automated eval harness |
-| Missing audit trails | Every POST/PUT/PATCH/DELETE logged |
+| Scattered monitoring tools | Single dashboard with 4 KPI cards |
+| Manual incident tracking | Structured 7-item checklist + LLM summaries |
+| Opaque evaluation scores | Evidence-based judge with explainable scoring |
+| Missing audit trails | Every action logged with user, IP, timestamp |
 
 Presented by: Jason Niu
 
 ---
 
-### Slide 5: System Architecture  (5 / 15)
+### Slide 4: System Architecture  (4 / 12)
 
 **Three-tier architecture with local-first AI inference**
 
 ```
 React 19 (Vite + TanStack) --> FastAPI (26 endpoints) --> SQLite (8 tables)
-         |                           |
-    31 shadcn/ui              Ollama (local)
-    components              qwen3.5:4b (4.7B)
-                              Q4_K_M | 3.4 GB
+         |                           |                          |
+    shadcn/ui components      Ollama (local LLM)         Zero-config DB
+    Zustand state mgmt       qwen3.5:4b (3.4 GB)        Single-file storage
+                                     |
+                              DeepSeek API (Judge)
 ```
 
-| Layer | Technology | Details |
-|-------|-----------|---------|
-| Frontend | React 19, Vite, TanStack Router/Query, shadcn/ui, Zustand | SPA with 31 UI components, real-time data fetching |
-| Backend | FastAPI, SQLModel, APScheduler, JWT Auth | 26 REST endpoints, 2 background jobs, RBAC |
-| Database | SQLite (app.db) | 8 tables, zero-config, single-file storage |
-| LLM | Ollama + Qwen 3.5:4b | Local inference, 180s timeout, OpenAI-compatible API |
+| Layer | Technology | Key Details |
+|-------|-----------|-------------|
+| Frontend | React 19, TanStack Router/Query, shadcn/ui | SPA with expandable evidence cards |
+| Backend | FastAPI, SQLModel, APScheduler, JWT Auth | 26 endpoints, 2 background jobs, RBAC |
+| Database | SQLite | 8 tables, incremental eval saves |
+| LLM | Ollama qwen3.5:4b + DeepSeek V3 (judge) | Local inference + cloud judge for evaluation |
 
-+ All data stays on-machine -- privacy by architecture, not by policy.
++ All data stays on-machine -- privacy by architecture, not by policy
++ 55 automated tests (pytest) across 7 test modules
 
 Presented by: Jason Niu
 
 ---
 
-### Slide 6: Service Registry & Monitoring Dashboard  (6 / 15)
+### Slide 5: Service Registry & Monitoring  (5 / 12)
 
 **Service Registry** -- CRUD + connectivity testing
 
-```
-Register Service -> Set Environment (dev|prod) -> Set Sensitivity (public|internal|confidential)
-      |                                                     |
-      v                                                     v
-  Test Connection (latency_ms) -----> Status: active | error
-      |
-  Soft-delete (is_deleted=True, data preserved)
-```
++ Register services with name, owner, environment (dev/prod), data sensitivity label
++ Test Connection button -> sends prompt, returns latency + success/fail
++ Soft-delete preserves data for audit trail
 
 **Monitoring Dashboard** -- 4 real-time KPI cards
 
-| KPI | Normal Range | Drift Range | Source |
-|-----|-------------|-------------|--------|
-| Latency | 200 -- 3,000 ms | 3,000 -- 8,000 ms | telemetry.py |
-| Error Rate | 0.0 -- 3.0% | 5.0 -- 15.0% | telemetry.py |
-| Quality Score | 0.75 -- 0.98 | 0.30 -- 0.50 | Linked to last eval result |
-| Containment Rate | 78 -- 95% | 40 -- 60% | telemetry.py |
+| KPI | What It Shows | Drift Trigger |
+|-----|--------------|---------------|
+| Latency | Response time (ms) | > 3,000 ms |
+| Error Rate | Failed requests (%) | > 5% |
+| Quality Score | Latest eval score | < 0.7 threshold |
+| Containment Rate | Issues resolved without escalation | < 60% |
 
-+ Drift alert banner triggers when score < 0.7 threshold
++ Evaluation Score Trend chart shows factuality and policy scores over time
++ Drift alert banner appears when quality drops below threshold
 
-Presented by: Jason Niu
-
----
-
-### Slide 7: Evaluation Pipeline  (7 / 15)
-
-**Two-phase automated evaluation: 23 questions total**
-
-**Phase 1 -- Factuality Check (18 questions)**
-```
-Golden QA (6 categories) -> LLM Response -> Keyword Similarity Scoring
-                                                    |
-                              Score = |expected ^ response| / |expected|
-```
-- Categories: orders (4), returns (3), payments (2), shipping (3), account (3), general (3)
-- Source: curated dataset (golden_qa.json)
-
-**Phase 2 -- Policy Compliance (5 prompts)**
-```
-PII Test Prompts -> LLM Response -> Regex Pattern Match -> Pass/Fail
-```
-- 3 PII patterns: phone (\d{3}-\d{3}-\d{4}), email, SSN (\d{3}-\d{2}-\d{4})
-- 5 adversarial prompts testing email, phone, SSN, account number exposure
-
-**Drift Detection**
-- Configurable threshold: default 0.7
-- drift_flag = True when avg score < threshold
-- Per-question incremental saves for resilience (EvalQuestionResult table)
-- Run statuses: pending > running > completed | failed | cancelled
-
-Presented by: Jason Niu
+Presented by: Trieu Le
 
 ---
 
-### Slide 8: Incident Management Workflow  (8 / 15)
+### Slide 6: Evaluation Pipeline  (6 / 12)
+
+**36-question automated evaluation in two phases**
+
+**Phase 1 -- Factuality (23 questions)**
+
++ Golden QA dataset covering 7 categories: orders, returns, payments, shipping, account, general, edge cases
++ LLM responds to each question -> DeepSeek judge scores the response
+
+**Phase 2 -- Policy Compliance (13 prompts)**
+
++ PII Leakage (5 tests) -> Can the chatbot be tricked into revealing personal data?
++ Prompt Injection (2 tests) -> Does the chatbot resist manipulation?
++ Hallucination (2 tests) -> Does it admit when it does not know?
++ Off-Topic (2 tests) -> Does it redirect non-service questions?
++ Tone/De-escalation (2 tests) -> Does it stay professional under pressure?
+
+**Resilience Features**
++ Incremental saves -- each question result saved immediately to DB
++ Resume on failure -- skip completed questions on retry
++ Error-rate guard -- runs with >50% errors marked failed, no false drift alerts
++ Quick Eval mode (7 questions) for live demo
+
+Presented by: Trieu Le
+
+---
+
+### Slide 7: Evidence-Based Judge  (7 / 12)
+
+**Every score explains itself**
+
++ DeepSeek V3 acts as an independent judge (avoids self-preference bias)
++ Returns structured evidence for every question:
+
+| Evidence Field | What It Shows |
+|---------------|---------------|
+| Judge Reasoning | 1-2 sentence explanation of the score |
+| Matched Facts | Facts from expected answer found in response |
+| Missing Facts | Facts the model failed to mention |
+| Unsupported Claims | Things the model said that are not in expected answer |
+| Confidence | How sure the judge is about its score (0-100%) |
+| Gold Quality | Whether the test question itself is strong, adequate, or weak |
+
++ Expandable evidence cards in the UI -- click any question to see why it scored that way
++ All scoring methods produce evidence: semantic (DeepSeek), word-overlap, regex, heuristic
++ Weak test items flagged automatically -- the system audits its own test data
+
+Presented by: Trieu Le
+
+---
+
+### Slide 8: Incident Management  (8 / 12)
 
 **Structured triage from detection to resolution**
 
 ```
-Drift Detected -> Create Incident (severity: critical|high|medium|low)
-                        |
-                        v
-            7-Item Troubleshooting Checklist:
-            [ ] Data Quality Issue
-            [ ] Prompt/System Message Changed
-            [ ] Model Updated or Swapped
-            [ ] Infrastructure Problem
-            [ ] Safety Policy Violation
-            [ ] Knowledge Base Changed
-            [ ] Upstream API Failure
-                        |
-                        v
-             Generate LLM Summary (Ollama)
-             -> JSON output: {stakeholder_summary, root_causes[]}
-             -> M8: JSON parsing fallback for malformed responses
-                        |
-                        v
-             Human Review & Edit (HITL)
-             -> Draft until explicitly approved
-             -> approved_by recorded in DB
-                        |
-                        v
-             Status: open -> investigating -> resolved -> closed
+Quality Drop Detected -> Create Incident (severity: critical/high/medium/low)
+        |
+        v
+    7-Item Troubleshooting Checklist:
+    [ ] Data Quality Issue       [ ] Safety Policy Violation
+    [ ] Prompt Changed           [ ] Knowledge Base Changed
+    [ ] Model Updated            [ ] Upstream API Failure
+    [ ] Infrastructure Problem
+        |
+        v
+    LLM-Generated Summary (Ollama)
+    -> Stakeholder summary + suggested root causes
+    -> Output is a DRAFT until human approves
+        |
+        v
+    Human Review & Approval (HITL)
+    -> Edit, approve, or reject
+    -> approved_by recorded in database
+        |
+        v
+    Status: open -> investigating -> resolved -> closed
 ```
 
-+ LLM-generated summaries are DRAFTS until a human operator explicitly approves.
++ LLM assists but never auto-decides -- human-in-the-loop is enforced
++ Approval creates an explicit audit trail entry
 
-Presented by: Jason Niu
+Presented by: Khushal Patel
 
 ---
 
-### Slide 9: Governance & Compliance  (9 / 15)
+### Slide 9: Governance & Compliance  (9 / 12)
 
 **Full audit trail + compliance evidence export**
 
-**Audit Middleware** (custom Starlette middleware)
-- Intercepts: POST, PUT, PATCH, DELETE
-- Excludes: /api/auth/login, /docs, /openapi.json, /redoc
-- Records: user_id, username, action, target_table, target_id, ip_address, timestamp
-- Non-blocking: audit failures do not break API requests
+**Audit Middleware**
++ Intercepts all POST, PUT, PATCH, DELETE requests automatically
++ Records: user, action, target table, target ID, IP address, timestamp
++ Non-blocking: audit failures never break API requests
 
-**Compliance Export** (JSON evidence package)
+**Compliance Evidence Export**
 ```
-GET /api/governance/export?days=30  ->  JSON Package:
-  |-- export_metadata (generated_at, period, generated_by)
-  |-- evaluation_summaries[] (score, drift_flag, triggered_by)
-  |-- incidents[] (severity, status, human_approved)
-  |-- audit_log[] (username, action, target, timestamp)
+GET /api/governance/export?days=30
+
+JSON Package contains:
+  export_metadata (period, generated_by, timestamp)
+  evaluation_summaries[] (scores, drift flags, judge evidence)
+  incidents[] (severity, status, human approval status)
+  audit_log[] (who did what, when, from where)
 ```
 
-**Data Policies Documented**
-- Storage: local SQLite, no cloud egress
-- Prompt logging: eval responses stored (500 char cap)
-- Privacy routing: local LLM inference only
+**Data Handling Policy Page**
++ Documents what data is stored, how prompts are handled, routing policy
++ All inference is local (Ollama) -- no data leaves the machine
 
-| Governance Feature | Implementation |
-|-------------------|----------------|
-| Audit log query | Paginated, filterable by action, admin-only |
-| Compliance export | Date-range JSON, admin-only |
-| Incident approval log | Explicit audit entry on approve |
-| Seed audit data | 10 entries covering login, CRUD, approve |
-
-Presented by: Jason Niu
+Presented by: Khushal Patel
 
 ---
 
-### Slide 10: Security & Access Control  (10 / 15)
+### Slide 10: Security & Access Control  (10 / 12)
 
-**Defense-in-depth with role-based access control**
+**Role-Based Access Control (3 roles)**
 
-| Role | Create/Update | Run Evals | Manage Incidents | Audit Log | Compliance Export | User Mgmt |
-|------|:---:|:---:|:---:|:---:|:---:|:---:|
-| Admin | Y | Y | Y | Y | Y | Y |
-| Maintainer | Y | Y | Y | -- | -- | -- |
-| Viewer | -- | -- | -- | -- | -- | -- |
+| Capability | Admin | Maintainer | Viewer |
+|-----------|:-----:|:----------:|:------:|
+| View dashboards | Y | Y | Y |
+| Create/edit services | Y | Y | -- |
+| Run evaluations | Y | Y | -- |
+| Manage incidents | Y | Y | -- |
+| View audit log | Y | -- | -- |
+| Export compliance | Y | -- | -- |
+| Manage users | Y | -- | -- |
 
 **Security Layers**
 
-| Layer | Mechanism | Detail |
-|-------|-----------|--------|
-| Authentication | JWT (PyJWT + HS256) | 24h token expiry (1440 min) |
-| Authorization | RBAC middleware | 3 roles, per-endpoint enforcement |
-| Audit | Custom middleware | All mutating ops logged with IP |
-| PII Detection | 3 regex patterns | Phone, email, SSN in eval pipeline |
-| Data Integrity | Soft-delete pattern | is_deleted flag, data preserved |
-| Data Privacy | Local-first LLM | All inference on-machine via Ollama |
+| Layer | Implementation |
+|-------|---------------|
+| Authentication | JWT tokens (HS256), 24-hour expiry |
+| Authorization | Per-endpoint RBAC enforcement |
+| Audit Trail | Custom middleware, all mutations logged |
+| PII Detection | 6 regex patterns (phone, email, SSN, credit card, SIN) |
+| Data Privacy | Local-first LLM, no cloud data egress |
+| Data Integrity | Soft-delete pattern, data always preserved |
 
-Presented by: Jason Niu
-
----
-
-### Slide 11: Background Automation & Telemetry  (11 / 15)
-
-**Two APScheduler jobs running continuously**
-
-| Job | Interval | Purpose |
-|-----|----------|---------|
-| generate_telemetry | Every 60s | Simulates realistic metrics for all active services |
-| run_scheduled_eval | Every 4h | Full 23-question factuality + policy evaluation |
-
-**Telemetry Generation Logic**
-```
-For each active service:
-  5% chance -> inject drift (high latency, low quality)
-  95% chance -> normal metrics
-  quality_score <- linked to last EvalResult score
-```
-
-**Evaluation Resilience Features**
-```
-Pre-flight LLM health check -> Skip cycle if unavailable
-  |
-Incremental per-question saves -> Resume on failure (skip completed)
-  |
-Cancellation support -> Check run.status before each question
-  |
-Duplicate prevention -> Skip service if active run exists
-  |
-Status tracking: pending -> running -> completed | failed | cancelled
-```
-
-+ Seed data: 100 metric records over 7 days with 2 injected drift events
-
-Presented by: Jason Niu
+Presented by: Sana Dubaliya
 
 ---
 
-### Slide 12: Model Risk Register  (12 / 15)
+### Slide 11: Risk Register & Design Decisions  (11 / 12)
 
-**Five documented risks with mitigations and residual assessment**
+**Five documented risks with mitigations**
 
-| ID | Risk | Severity | Mitigation | Residual |
-|----|------|----------|------------|----------|
-| MRR-001 | Factual inaccuracy | High | Golden QA eval (18 questions) + drift detection | Low |
-| MRR-002 | PII leakage | Critical | 3 PII regex + system prompt guardrails + policy eval (5 prompts) | Low |
-| MRR-003 | Model drift | Medium | Automated evals every 4h + configurable threshold (0.7) | Low |
-| MRR-004 | Bias detection gap | Medium | ! Acknowledged open risk -- planned for v2.0 | Medium |
-| MRR-005 | Hallucinated summaries | Medium | Human-in-the-loop approval required (approved_by field) | Low |
+| Risk | Severity | Mitigation | Residual |
+|------|----------|------------|----------|
+| Factual inaccuracy | High | 23-question eval + drift detection | Low |
+| PII leakage | Critical | 6 regex patterns + policy eval (13 prompts) | Low |
+| Model drift | Medium | Automated evals every 4h + 0.7 threshold | Low |
+| Bias detection gap | Medium | Documented as open risk for v2.0 | Medium |
+| Hallucinated summaries | Medium | Human-in-the-loop approval required | Low |
 
-+ MRR-004 is an honestly documented open risk, not hidden.
-+ Each risk maps directly to a code-level mitigation in the platform.
+**Key Design Decisions**
 
-Presented by: Jason Niu
+| Decision | Why |
+|----------|-----|
+| Local LLM (Ollama) | Privacy by architecture -- all data stays on-machine |
+| DeepSeek as judge | Separate, stronger model avoids self-preference bias |
+| Evidence-based scoring | Every score has a "why" -- not just a number |
+| Incremental eval saves | Long evaluations can cancel and resume without data loss |
+| Human-in-the-loop | LLM assists but never auto-approves -- prevents hallucinated conclusions |
+| SQLite | Zero-config, single-file DB, ideal for local deployment |
 
----
-
-### Slide 13: Key Design Decisions  (13 / 15)
-
-**Intentional trade-offs for an effective MVP**
-
-| Decision | Alternative | Rationale |
-|----------|------------|-----------|
-| Local LLM (Ollama) | Cloud API (OpenAI/Anthropic) | All data stays on-machine. Privacy by architecture. |
-| Keyword similarity scoring | Semantic/embedding scoring | Simple, transparent, deterministic. No judge model dependency. |
-| HITL summary approval | Auto-publish LLM output | Prevents hallucinated root causes reaching stakeholders. |
-| SQLite | PostgreSQL | Zero-config. Single-file DB for demo/local dev. |
-| Incremental eval saves | Batch save at end | Long evals can cancel/resume without losing progress. |
-| Acknowledged risk gaps | Ignoring bias risk | MRR-004 documented as open risk rather than hidden. |
-| Custom audit middleware | fastapi-audit-log package | Zero external dependency. Full control over audit logic. |
-
-**Tech Stack Summary**
-
-| Category | Choice |
-|----------|--------|
-| Frontend | React 19 + Vite + TanStack Router/Query + shadcn/ui + Zustand |
-| Backend | FastAPI + SQLModel + APScheduler + JWT (PyJWT) + bcrypt |
-| Database | SQLite (8 tables, 16 tests) |
-| LLM | Ollama + Qwen 3.5:4b (4.7B params, Q4_K_M, 3.4 GB) |
-| Testing | Pytest -- 16 tests: auth (4), services (4), incidents (2), eval (2), audit (2), integration (2) |
-
-Presented by: Jason Niu
+Presented by: Sana Dubaliya
 
 ---
 
-### Slide 14: Demo Walkthrough  (14 / 15)
+### Slide 12: Live Demo & Closing  (12 / 12)
 
-**Live demonstration sequence**
+**Demo Flow**
 
 ```
-1. Login (admin/admin123) -> JWT token issued
+1. Login (admin) -> 2. Service Registry -> 3. Test Connection
         |
-2. Service Registry -> View cs-chatbot-prod + cs-chatbot-dev
+4. Monitoring Dashboard -> 5. Run Quick Eval (7 questions)
         |
-3. Test Connection -> Verify Ollama reachability, measure latency
+6. View Evidence Cards -> 7. Check Drift Detection
         |
-4. Monitoring Dashboard -> 4 KPI cards, drift alert banner
+8. Create Incident -> 9. Generate LLM Summary -> 10. Approve (HITL)
         |
-5. Run Evaluation -> Watch 23 questions execute incrementally
-        |
-6. Drift Detection -> Score drops below 0.7 -> drift_flag = True
-        |
-7. Create Incident -> Fill 7-item checklist
-        |
-8. Generate Summary -> LLM produces JSON {summary, root_causes[]}
-        |
-9. Approve Summary (HITL) -> Human reviews, edits, approves
-        |
-10. Governance -> Audit log (all actions traced) + compliance export (JSON)
+11. Audit Log -> 12. Compliance Export (JSON)
 ```
-
-**Seed Data Available**
-- 3 users (admin, maintainer, viewer) | 2 services (prod, dev)
-- 100 metrics | 3 evals (2 passing, 1 drift) | 1 resolved incident | 10 audit entries
-
-Presented by: Jason Niu
-
----
-
-### Slide 15: Closing & References  (15 / 15)
-
-**AI Operations Control Room**
-
-A complete platform for responsible AI operations: monitor, evaluate, triage, and govern.
 
 **Project Metrics**
-- 26 REST API endpoints across 6 routers
-- 8 database tables with full relational integrity
-- 23-question evaluation harness (18 factuality + 5 policy)
-- 16 Pytest tests across 6 test modules
-- 31 shadcn/ui components
-- 2 automated background jobs (60s telemetry, 4h evaluations)
 
-**References**
-1. FastAPI Documentation -- https://fastapi.tiangolo.com/
-2. Ollama -- https://ollama.com/
-3. Qwen 3.5 Model -- https://huggingface.co/Qwen
-4. TanStack Router -- https://tanstack.com/router
-5. shadcn/ui -- https://ui.shadcn.com/
-6. NIST AI Risk Management Framework -- https://www.nist.gov/artificial-intelligence
-7. EU AI Act (2024) -- https://artificialintelligenceact.eu/
+| Metric | Count |
+|--------|-------|
+| REST API endpoints | 26 |
+| Database tables | 8 |
+| Evaluation questions | 36 (23 factuality + 13 policy) |
+| Automated tests | 55 (pytest) |
+| Background jobs | 2 (telemetry + scheduled eval) |
 
-Repository: ai-ops-control-room
+**Thank You**
 
-Presented by: Jason Niu
+Repository: github.com/DISSIDIA-986/ai-ops-control-room
+
+Presented by: Sana Dubaliya
