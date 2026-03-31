@@ -73,7 +73,7 @@ export function Registry() {
   const [serviceToDelete, setServiceToDelete] = useState<{ id: number; name: string } | null>(null)
   const user = useAuthStore((s) => s.auth.user)
   const isViewer = user?.role?.includes('viewer')
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = user?.role?.includes('admin')
 
   const handleCreate = () => {
     createService.mutate(form, {
