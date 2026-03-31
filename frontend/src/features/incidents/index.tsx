@@ -107,6 +107,15 @@ export function Incidents() {
       ? JSON.parse(detailIncident.checklist_json)
       : {}
     const updated = { ...currentChecklist, [key]: checked }
+
+    // Optimistic update: update local state immediately for responsive UI
+    if (detailIncident) {
+      setDetailIncident({
+        ...detailIncident,
+        checklist_json: JSON.stringify(updated),
+      })
+    }
+
     updateIncident.mutate({ id: incidentId, data: { checklist_json: updated } })
   }
 
