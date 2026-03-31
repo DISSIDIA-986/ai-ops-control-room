@@ -67,4 +67,11 @@ class EvalQuestionResult(SQLModel, table=True):
     retry_count: int = Field(default=0)
     response_time_ms: float | None = Field(default=None)
     pii_detected: bool | None = Field(default=None)
+    # Judge metadata — evidence-based scoring
+    scoring_method: str | None = Field(default=None)        # semantic|word_overlap|regex|heuristic
+    judge_reason: str | None = Field(default=None)           # Natural language reason
+    judge_details_json: str | None = Field(default=None)     # Structured evidence JSON
+    judge_confidence: float | None = Field(default=None)     # 0.0-1.0
+    policy_category: str | None = Field(default=None)        # pii|injection|hallucination|off_topic|tone
+    golden_quality_flag: str | None = Field(default=None)    # strong|adequate|weak
     completed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

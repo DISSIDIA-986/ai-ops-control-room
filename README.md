@@ -103,7 +103,7 @@ cd backend
 pytest -v
 ```
 
-46 tests covering: auth, CRUD, RBAC, incident lifecycle, evaluation + drift detection, audit logging, Quick Eval mode, scoring functions, semantic scoring, policy dimensions (injection, hallucination, off-topic, tone).
+41 tests covering: auth, CRUD, RBAC, incident lifecycle, evaluation + drift detection, audit logging, Quick Eval mode, multi-dimensional scoring (reference_coverage, factual_accuracy, harmful_content), PII regex with false-positive exclusion, policy dimensions (injection, hallucination, off-topic, tone).
 
 ## Demo Data
 
@@ -121,4 +121,5 @@ Creates 6 historical evaluation runs showing score improvement over time (factua
 - `docs/PromptChangeLog.md` — LLM prompt version history
 - `docs/ModelRiskRegister.md` — Risk assessment (MRR-001 through MRR-005)
 - `docs/EvalDatasetCard.md` — Golden Q&A dataset documentation
+- `docs/judge-audit-report.md` — DeepSeek V3 judge adversarial audit report
 - `docs/MaintenanceRunbook.md` — Operational procedures
