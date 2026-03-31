@@ -150,12 +150,12 @@ generate TWO things:
 2. A list of 2-3 likely root causes based on the troubleshooting checklist
 
 Incident Details:
-- Service: {service_name}
-- Severity: {severity}
-- Symptoms: {symptoms}
+<service>{service_name}</service>
+<severity>{severity}</severity>
+<symptoms>{symptoms}</symptoms>
 
 Troubleshooting Checklist Results:
-{checklist_summary}
+<checklist>{checklist_summary}</checklist>
 
 Respond in JSON format:
 {{"stakeholder_summary": "...", "root_causes": ["cause 1", "cause 2"]}}"""
