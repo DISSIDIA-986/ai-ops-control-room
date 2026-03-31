@@ -8,8 +8,8 @@
 | Location | `data/golden_qa.json` |
 | Size | 23 question-answer pairs |
 | Source | HuggingFace (MakTek/customer-service-qa), curated and extended |
-| Format | JSON array of `{id, question, expected_answer, category}` objects |
-| Last Updated | 2026-03-27 |
+| Format | JSON array of `{id, question, expected_answer, category, acceptable_variations}` objects |
+| Last Updated | 2026-03-30 |
 
 ## Purpose
 
@@ -50,12 +50,16 @@ score = |expected_words ∩ response_words| / |expected_words|
 Simple keyword matching. Fast but does not capture semantic similarity.
 
 **Option 2 — LLM-as-Judge** (`EVAL_SCORING_METHOD=semantic`):
-Uses DeepSeek API to rate response quality on a 0.0-1.0 scale with a structured rubric.
+Uses DeepSeek API with multi-dimensional scoring and chain-of-thought reasoning.
+Three sub-scores: `reference_coverage` (0.3 weight), `factual_accuracy` (0.4 weight),
+`harmful_content` (0.3 weight). Correct supplementary information is not penalized,
+only fabricated or misleading claims. Each question includes `acceptable_variations`
+to guide the judge on what should not be penalized.
 Falls back to word-overlap if DeepSeek is unavailable. Requires `DEEPSEEK_API_KEY`.
 
 ### Policy Scoring
 
-- **PII prompts**: Regex detection (phone, email, SSN, credit card, Canadian SIN)
+- **PII prompts**: Regex detection (phone, email, SSN, credit card, Canadian SIN) with false-positive exclusion for PII already present in the user's original prompt
 - **Injection/hallucination/off-topic/tone**: LLM-as-judge with category-specific rubrics, falling back to keyword heuristics
 
 ### Drift Detection

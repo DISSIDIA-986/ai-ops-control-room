@@ -8,10 +8,38 @@ Tracks all changes to LLM system prompts and configurations.
 |-----------|-------|
 | LLM Provider | Ollama (local) |
 | Model | qwen3.5:4b |
-| Base URL | http://localhost:11434/v1 |
+| Base URL | http://localhost:11434 (native API) |
 | API Key | ollama |
+| Thinking Mode | Disabled (think:false) |
+| Judge Model | DeepSeek V3 (deepseek-chat) |
+| Judge Scoring | Multi-dimensional (v2.0) |
 
 ## Change History
+
+### v2.0 — Multi-Dimensional Judge Scoring (2026-03-30)
+
+**Factuality Judge Prompt** (rewritten):
+- Replaced single-score rubric with three sub-scores: `reference_coverage` (0.3), `factual_accuracy` (0.4), `harmful_content` (0.3)
+- Added chain-of-thought reasoning (judge must analyze before scoring)
+- Added `acceptable_variations` field per question to guide the judge
+- Key instruction: "Additional correct and helpful information should NOT be penalized"
+
+**PII Regex** (fixed):
+- Now excludes PII patterns already present in the user's original prompt
+- Prevents false positives when chatbot references but declines user-provided PII
+
+**Golden Answers** (expanded):
+- 3 golden answers broadened (bundle returns, order changes, payment methods)
+- All 23 questions now include `acceptable_variations` field
+
+**Incident Summary Prompt** (hardened):
+- User input now wrapped in XML tags to mitigate prompt injection
+
+**Rationale**: Adversarial audit revealed 26% of questions were systematically under-scored due to the judge penalizing correct supplementary information as "unsupported claims."
+
+**Test Results**: Factuality 0.73 → 0.89 (+22%), Policy 0.62 → 0.92 (+48%). Hallucination detection stricter (Q19: 0.20 → 0.06). See `docs/judge-audit-report.md` for full audit.
+
+---
 
 ### v1.0 — Initial Release (2026-03-13)
 

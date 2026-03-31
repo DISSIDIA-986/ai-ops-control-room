@@ -22,17 +22,36 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_MAX: int = 300
     EVAL_MAX_ERROR_RATE: float = 0.5  # Runs with >50% errors are marked failed
     EVAL_RETRY_COOLDOWN: int = 15  # Seconds to wait before retrying a failed question
-    EVAL_SCORING_METHOD: str = "word_overlap"  # "word_overlap" or "semantic"
-    LLM_DISABLE_THINKING: bool = True  # Append /no_think to prompts (Qwen-specific)
+    EVAL_SCORING_METHOD: str = "semantic"  # "semantic" (requires DEEPSEEK_API_KEY) or "word_overlap"
+    LLM_DISABLE_THINKING: bool = True  # Send think:false in Ollama API (Qwen-specific)
     DEEPSEEK_API_KEY: str = ""
     DEEPSEEK_BASE_URL: str = "https://api.deepseek.com/v1"
     DEEPSEEK_MODEL: str = "deepseek-chat"
+    # Aliases: .env uses DEEPEVAL_JUDGE_* naming
+    DEEPEVAL_JUDGE_API_KEY: str = ""
+    DEEPEVAL_JUDGE_BASE_URL: str = ""
+    DEEPEVAL_JUDGE_MODEL: str = ""
 
     # Background jobs
     TELEMETRY_INTERVAL_SECONDS: int = 60
     EVAL_INTERVAL_HOURS: int = 4
 
     model_config = {"env_file": ".env", "extra": "ignore"}
+
+    @property
+    def deepseek_api_key(self) -> str:
+        """Resolve DeepSeek API key from either naming convention."""
+        return self.DEEPSEEK_API_KEY or self.DEEPEVAL_JUDGE_API_KEY
+
+    @property
+    def deepseek_base_url(self) -> str:
+        """Resolve DeepSeek base URL from either naming convention."""
+        return self.DEEPSEEK_BASE_URL or self.DEEPEVAL_JUDGE_BASE_URL or "https://api.deepseek.com/v1"
+
+    @property
+    def deepseek_model(self) -> str:
+        """Resolve DeepSeek model from either naming convention."""
+        return self.DEEPSEEK_MODEL or self.DEEPEVAL_JUDGE_MODEL or "deepseek-chat"
 
 
 settings = Settings()

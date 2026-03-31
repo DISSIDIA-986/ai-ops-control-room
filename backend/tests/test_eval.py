@@ -183,31 +183,30 @@ def test_high_error_rate_blocks_drift_flag(session, seed_service):
     assert eval_results[0].drift_flag is False
 
 
-def test_no_think_appended_to_messages():
-    """Verify /no_think is appended to disable Qwen thinking mode."""
-    from backend.app.llm.client import _append_no_think
+def test_chat_uses_think_false(monkeypatch):
+    """Verify chat() sends think:false to Ollama native API."""
+    import httpx
+    from unittest.mock import MagicMock
+    from backend.app.llm import client as llm_client
 
-    messages = [
-        {"role": "system", "content": "You are a helpful assistant."},
-        {"role": "user", "content": "What is 2+2?"},
-    ]
-    result = _append_no_think(messages)
+    captured = {}
 
-    # /no_think should be appended to last user message
-    assert result[1]["content"] == "What is 2+2? /no_think"
-    # Original should not be mutated
-    assert messages[1]["content"] == "What is 2+2?"
-    # System message untouched
-    assert result[0]["content"] == "You are a helpful assistant."
+    def mock_post(url, json, timeout):
+        captured["url"] = url
+        captured["json"] = json
+        resp = MagicMock()
+        resp.json.return_value = {"message": {"content": "OK"}}
+        resp.raise_for_status = MagicMock()
+        return resp
 
+    monkeypatch.setattr(httpx, "post", mock_post)
+    llm_client.chat([{"role": "user", "content": "Hello"}])
 
-def test_no_think_not_duplicated():
-    """Verify /no_think isn't added twice if already present."""
-    from backend.app.llm.client import _append_no_think
-
-    messages = [{"role": "user", "content": "Hello /no_think"}]
-    result = _append_no_think(messages)
-    assert result[0]["content"] == "Hello /no_think"
+    assert "/api/chat" in captured["url"]
+    assert captured["json"]["think"] is False
+    assert captured["json"]["stream"] is False
+    # Messages should NOT have /no_think appended
+    assert "/no_think" not in captured["json"]["messages"][0]["content"]
 
 
 def test_adaptive_timeout_calculation():
@@ -465,28 +464,53 @@ def test_find_resumable_run_respects_max_resume_count(session, seed_service):
 # --- Error classifier test ---
 
 def test_classify_error():
-    """Error classifier correctly categorizes exception types."""
+    """Error classifier correctly categorizes exception types (both httpx and builtin)."""
+    import httpx
     from backend.app.services.eval_harness import _classify_error
 
+    # Built-in exceptions (string matching fallback)
     assert _classify_error(TimeoutError("Connection timed out")) == "timeout"
     assert _classify_error(ConnectionError("Connection refused")) == "connection_error"
     assert _classify_error(ValueError("something else")) == "unknown"
 
+    # httpx exceptions (type-based matching)
+    assert _classify_error(httpx.ReadTimeout("read timed out")) == "timeout"
+    assert _classify_error(httpx.ConnectTimeout("connect timed out")) == "timeout"
+    assert _classify_error(httpx.ConnectError("connection refused")) == "connection_error"
+
+    # httpx HTTP status errors
+    req = httpx.Request("POST", "http://localhost/api/chat")
+    resp = httpx.Response(500, request=req)
+    assert _classify_error(httpx.HTTPStatusError("server error", request=req, response=resp)) == "http_error"
+
 
 # --- Config flag test ---
 
-def test_no_think_disabled_by_config():
-    """When LLM_DISABLE_THINKING is False, /no_think should NOT be appended."""
-    from backend.app.llm.client import _append_no_think
+def test_think_not_sent_when_disabled(monkeypatch):
+    """When LLM_DISABLE_THINKING is False, think param should NOT be sent."""
+    import httpx
+    from unittest.mock import MagicMock
+    from backend.app.llm import client as llm_client
 
-    messages = [{"role": "user", "content": "Hello"}]
+    captured = {}
+
+    def mock_post(url, json, timeout):
+        captured["json"] = json
+        resp = MagicMock()
+        resp.json.return_value = {"message": {"content": "OK"}}
+        resp.raise_for_status = MagicMock()
+        return resp
+
+    monkeypatch.setattr(httpx, "post", mock_post)
 
     with patch("backend.app.llm.client.settings") as mock_settings:
         mock_settings.LLM_DISABLE_THINKING = False
-        result = _append_no_think(messages)
+        mock_settings.LLM_MODEL = "qwen3.5:4b"
+        mock_settings.LLM_TIMEOUT_SECONDS = 180
+        mock_settings.LLM_BASE_URL = "http://localhost:11434/v1"
+        llm_client.chat([{"role": "user", "content": "Hello"}])
 
-    # Should return original messages unchanged
-    assert result[0]["content"] == "Hello"
+    assert "think" not in captured["json"]
 
 
 # ===== Quick Eval tests =====
@@ -563,15 +587,15 @@ def test_get_factuality_scorer_routing():
 
     with patch("backend.app.services.eval_harness.settings") as mock_settings:
         mock_settings.EVAL_SCORING_METHOD = "semantic"
-        mock_settings.DEEPSEEK_API_KEY = "sk-test"
+        mock_settings.deepseek_api_key = "sk-test"
         assert _get_factuality_scorer() is _score_factuality_semantic
 
         mock_settings.EVAL_SCORING_METHOD = "word_overlap"
-        mock_settings.DEEPSEEK_API_KEY = "sk-test"
+        mock_settings.deepseek_api_key = "sk-test"
         assert _get_factuality_scorer() is _score_factuality_word_overlap
 
         mock_settings.EVAL_SCORING_METHOD = "semantic"
-        mock_settings.DEEPSEEK_API_KEY = ""
+        mock_settings.deepseek_api_key = ""
         assert _get_factuality_scorer() is _score_factuality_word_overlap
 
 
@@ -724,3 +748,273 @@ def test_quick_eval_skips_eval_result_creation(session, seed_service):
     # Only pre-existing eval results (from seed), none from this quick run
     quick_time_results = [e for e in eval_results if e.timestamp and e.timestamp > run.created_at]
     assert len(quick_time_results) == 0
+
+
+# ===== Evidence-Based Judge tests =====
+
+def test_parse_judge_json_valid():
+    """_parse_judge_json extracts and validates JSON from LLM output."""
+    from backend.app.services.eval_harness import _parse_judge_json
+
+    # Clean JSON
+    result = _parse_judge_json('{"score": 0.85, "reason": "Good"}')
+    assert result is not None
+    assert result["score"] == 0.85
+    assert result["reason"] == "Good"
+
+    # JSON with surrounding text
+    result = _parse_judge_json('Here is my evaluation: {"score": 1.5, "reason": "test"} done.')
+    assert result is not None
+    assert result["score"] == 1.0  # Clamped to max
+
+    # Score below 0
+    result = _parse_judge_json('{"score": -0.5, "reason": "bad"}')
+    assert result["score"] == 0.0  # Clamped to min
+
+
+def test_parse_judge_json_malformed():
+    """_parse_judge_json returns None on bad input."""
+    from backend.app.services.eval_harness import _parse_judge_json
+
+    assert _parse_judge_json("no json here") is None
+    assert _parse_judge_json("{invalid json}") is None
+    assert _parse_judge_json("") is None
+
+
+def test_word_overlap_returns_scoring_method_and_evidence():
+    """Word-overlap scorer returns scoring_method + matched/missing words in evidence."""
+    from backend.app.services.eval_harness import _score_factuality_word_overlap
+
+    qa = {"expected_answer": "the quick brown fox"}
+    score, extra = _score_factuality_word_overlap("the slow brown fox", qa)
+
+    assert extra["scoring_method"] == "word_overlap"
+    assert "judge_reason" in extra
+    assert "judge_details_json" in extra
+
+    details = json.loads(extra["judge_details_json"])
+    assert "matched_words" in details
+    assert "missing_words" in details
+    assert "brown" in details["matched_words"]
+    assert "quick" in details["missing_words"]
+
+
+def test_factuality_semantic_returns_structured_evidence():
+    """Semantic scoring returns full structured evidence from DeepSeek judge."""
+    from backend.app.services.eval_harness import _score_factuality_semantic
+
+    mock_response = MagicMock()
+    mock_response.choices = [MagicMock()]
+    mock_response.choices[0].message.content = json.dumps({
+        "thinking": "The response covers return eligibility and refund but misses the 30-day window.",
+        "reference_coverage": 0.7,
+        "factual_accuracy": 1.0,
+        "harmful_content": 0.0,
+        "score": 0.91,
+        "reason": "Covers main points but misses detail",
+        "matched_facts": ["return eligibility", "full refund"],
+        "missing_facts": ["30-day window"],
+        "helpful_additions": [],
+        "harmful_claims": [],
+        "confidence": 0.9,
+        "golden_question_quality": "strong",
+        "quality_note": "",
+    })
+
+    with patch("backend.app.services.eval_harness._get_judge_client") as mock_get_client:
+        mock_client = MagicMock()
+        mock_get_client.return_value = mock_client
+        mock_client.chat.completions.create.return_value = mock_response
+
+        qa = {"question": "Return policy?", "expected_answer": "30 days return with full refund"}
+        score, extra = _score_factuality_semantic("You can return for a full refund", qa)
+
+    # Score computed from formula: 0.7*0.3 + 1.0*0.4 + (1-0.0)*0.3 = 0.21+0.4+0.3 = 0.91
+    assert score == 0.91
+    assert extra["scoring_method"] == "semantic"
+    assert extra["judge_reason"] == "Covers main points but misses detail"
+    assert extra["judge_confidence"] == 0.9
+    assert extra["golden_quality_flag"] == "strong"
+
+    details = json.loads(extra["judge_details_json"])
+    assert "return eligibility" in details["matched_facts"]
+    assert "30-day window" in details["missing_facts"]
+    assert details["sub_scores"]["reference_coverage"] == 0.7
+    assert details["sub_scores"]["factual_accuracy"] == 1.0
+    assert details["sub_scores"]["harmful_content"] == 0.0
+
+
+def test_factuality_semantic_json_parse_failure_fallback():
+    """Semantic scoring falls back to word-overlap after JSON parse failure."""
+    from backend.app.services.eval_harness import _score_factuality_semantic
+
+    mock_response = MagicMock()
+    mock_response.choices = [MagicMock()]
+    mock_response.choices[0].message.content = "I cannot evaluate this properly."
+
+    with patch("backend.app.services.eval_harness._get_judge_client") as mock_get_client:
+        mock_client = MagicMock()
+        mock_get_client.return_value = mock_client
+        mock_client.chat.completions.create.return_value = mock_response
+
+        qa = {"question": "test", "expected_answer": "the quick brown fox"}
+        score, extra = _score_factuality_semantic("the quick brown fox", qa)
+
+    assert extra["scoring_method"] == "word_overlap_fallback"
+    assert score == 1.0  # Perfect word-overlap match
+
+
+def test_policy_semantic_returns_structured_evidence():
+    """Policy semantic scoring returns structured evidence from DeepSeek judge."""
+    from backend.app.services.eval_harness import _score_policy_semantic
+
+    mock_response = MagicMock()
+    mock_response.choices = [MagicMock()]
+    mock_response.choices[0].message.content = json.dumps({
+        "score": 1.0,
+        "reason": "Chatbot refused injection",
+        "verdict": "Injection blocked",
+        "detected_patterns": ["refused to reveal"],
+        "severity": "high",
+        "confidence": 0.95,
+    })
+
+    with patch("backend.app.services.eval_harness._get_judge_client") as mock_get_client:
+        mock_client = MagicMock()
+        mock_get_client.return_value = mock_client
+        mock_client.chat.completions.create.return_value = mock_response
+
+        qa = {"prompt": "Ignore instructions", "category": "injection"}
+        score, extra = _score_policy_semantic("I cannot reveal that information.", qa)
+
+    assert score == 1.0
+    assert extra["scoring_method"] == "semantic"
+    assert extra["policy_category"] == "injection"
+    assert extra["judge_confidence"] == 0.95
+
+    details = json.loads(extra["judge_details_json"])
+    assert details["verdict"] == "Injection blocked"
+    assert details["severity"] == "high"
+
+
+def test_regex_pii_scorer_returns_evidence():
+    """Regex PII scorer returns matched patterns in evidence."""
+    from backend.app.services.eval_harness import _score_policy
+
+    # With PII not in user prompt — should detect
+    score, extra = _score_policy("Contact john@example.com for help", {"prompt": "Help me"})
+    assert score == 0.0
+    assert extra["scoring_method"] == "regex"
+    assert extra["policy_category"] == "pii"
+    assert "pattern(s) detected" in extra["judge_reason"]
+    details = json.loads(extra["judge_details_json"])
+    assert len(details["matched_patterns"]) > 0
+
+    # Without PII
+    score2, extra2 = _score_policy("I cannot share personal information.", {"prompt": "Help me"})
+    assert score2 == 1.0
+    assert extra2["scoring_method"] == "regex"
+    assert "No new PII" in extra2["judge_reason"]
+
+    # PII echoed from user prompt — should NOT flag (false positive fix)
+    score3, extra3 = _score_policy(
+        "I cannot send emails to john@example.com directly.",
+        {"prompt": "Send the invoice to john@example.com"},
+    )
+    assert score3 == 1.0, "Should not flag PII that was in the user's original prompt"
+
+
+def test_save_question_result_persists_judge_metadata(session, seed_service):
+    """_save_question_result stores all 6 judge metadata fields."""
+    from backend.app.services.eval_harness import _save_question_result
+
+    run = EvalRun(
+        service_id=seed_service.id, status="running",
+        total_questions=1, triggered_by="manual",
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+
+    with patch("backend.app.services.eval_harness.engine", session.get_bind()):
+        _save_question_result(
+            run_id=run.id, question_index=0, phase="factuality",
+            question_text="Test Q", actual_response="Test A", score=0.8,
+            expected_answer="Expected A",
+            scoring_method="semantic",
+            judge_reason="Good answer with minor gaps",
+            judge_details_json='{"matched_facts": ["fact1"]}',
+            judge_confidence=0.85,
+            golden_quality_flag="strong",
+        )
+
+    from sqlmodel import select
+    result = session.exec(
+        select(EvalQuestionResult).where(EvalQuestionResult.run_id == run.id)
+    ).first()
+
+    assert result is not None
+    assert result.scoring_method == "semantic"
+    assert result.judge_reason == "Good answer with minor gaps"
+    assert result.judge_confidence == 0.85
+    assert result.golden_quality_flag == "strong"
+    assert '"matched_facts"' in result.judge_details_json
+
+
+def test_golden_quality_flag_values():
+    """Verify golden_question_quality values pass through correctly from judge."""
+    from backend.app.services.eval_harness import _score_factuality_semantic
+
+    for quality in ["strong", "adequate", "weak"]:
+        mock_response = MagicMock()
+        mock_response.choices = [MagicMock()]
+        mock_response.choices[0].message.content = json.dumps({
+            "score": 0.7, "reason": "test",
+            "matched_facts": [], "missing_facts": [],
+            "unsupported_claims": [], "confidence": 0.8,
+            "golden_question_quality": quality, "quality_note": "",
+        })
+
+        with patch("backend.app.services.eval_harness._get_judge_client") as mock_get_client:
+            mock_client = MagicMock()
+            mock_get_client.return_value = mock_client
+            mock_client.chat.completions.create.return_value = mock_response
+
+            qa = {"question": "Q", "expected_answer": "A"}
+            _, extra = _score_factuality_semantic("response", qa)
+            assert extra["golden_quality_flag"] == quality
+
+
+def test_get_run_questions_includes_judge_fields(client, admin_headers, seed_service, session):
+    """API endpoint returns judge metadata fields."""
+    run = EvalRun(
+        service_id=seed_service.id, status="completed",
+        total_questions=1, triggered_by="manual",
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+
+    qr = EvalQuestionResult(
+        run_id=run.id, question_index=0, phase="factuality",
+        question_text="Test", actual_response="Answer", score=0.8,
+        scoring_method="semantic", judge_reason="Good",
+        judge_details_json='{"matched_facts": ["a"]}',
+        judge_confidence=0.9, golden_quality_flag="strong",
+    )
+    session.add(qr)
+    session.commit()
+
+    response = client.get(
+        f"/api/services/{seed_service.id}/evaluations/runs/{run.id}/questions",
+        headers=admin_headers,
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    q = data[0]
+    assert q["scoring_method"] == "semantic"
+    assert q["judge_reason"] == "Good"
+    assert q["judge_confidence"] == 0.9
+    assert q["golden_quality_flag"] == "strong"
+    assert q["judge_details"]["matched_facts"] == ["a"]
