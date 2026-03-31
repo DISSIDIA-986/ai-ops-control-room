@@ -16,6 +16,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { AuditLogEntry } from '@/types'
+import { formatDateTime } from '@/lib/utils'
 
 export function Governance() {
   const user = useAuthStore((s) => s.auth.user)
@@ -77,7 +78,7 @@ export function Governance() {
                         <TableCell>{e.action}</TableCell>
                         <TableCell>{e.target_table}</TableCell>
                         <TableCell>{e.ip_address || '—'}</TableCell>
-                        <TableCell>{new Date(e.timestamp).toLocaleString()}</TableCell>
+                        <TableCell>{formatDateTime(e.timestamp)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

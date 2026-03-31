@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/table'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { IncidentCreate, Incident } from '@/types'
+import { formatDateTime } from '@/lib/utils'
 
 const CHECKLIST_ITEMS = [
   { key: 'data_quality_issue', label: 'Data Quality Issue' },
@@ -318,7 +319,7 @@ export function Incidents() {
                       </Badge>
                     </TableCell>
                     <TableCell>{i.human_approved ? 'Yes' : 'No'}</TableCell>
-                    <TableCell>{new Date(i.created_at).toLocaleString()}</TableCell>
+                    <TableCell>{formatDateTime(i.created_at)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

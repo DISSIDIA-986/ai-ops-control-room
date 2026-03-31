@@ -10,6 +10,35 @@ export function sleep(ms: number = 1000) {
 }
 
 /**
+ * Parse a UTC datetime string from the backend.
+ * SQLite strips timezone info, so strings may arrive without 'Z'.
+ * This ensures JavaScript treats them as UTC before converting to local time.
+ */
+function parseUTC(dateStr: string): Date {
+  if (!dateStr.endsWith('Z') && !dateStr.includes('+') && !dateStr.includes('-', 10)) {
+    return new Date(dateStr + 'Z')
+  }
+  return new Date(dateStr)
+}
+
+/** Format a UTC datetime string to local date+time display (e.g. "3/30/2026, 2:30:00 PM") */
+export function formatDateTime(dateStr: string | null | undefined): string {
+  if (!dateStr) return '—'
+  return parseUTC(dateStr).toLocaleString()
+}
+
+/** Format a UTC datetime string to short date display for charts */
+export function formatDateShort(dateStr: string | null | undefined): string {
+  if (!dateStr) return ''
+  return parseUTC(dateStr).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+/**
  * Generates page numbers for pagination with ellipsis
  * @param currentPage - Current page number (1-based)
  * @param totalPages - Total number of pages
