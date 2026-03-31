@@ -38,6 +38,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import type { EvalRunStatus } from '@/types'
+import { formatDateTime, formatDateShort } from '@/lib/utils'
 
 function ScoreDelta({ current, previous }: { current: number | null; previous: number | null }) {
   if (current == null || previous == null) return null
@@ -116,7 +117,7 @@ export function Dashboard() {
 
   // Chart data
   const chartData = history?.map((h) => ({
-    date: h.completed_at ? new Date(h.completed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
+    date: formatDateShort(h.completed_at),
     factuality: h.factuality_score,
     policy: h.policy_score,
     errors: h.error_count,
@@ -347,7 +348,7 @@ export function Dashboard() {
                   </TableCell>
                   <TableCell>{e.triggered_by}</TableCell>
                   <TableCell>
-                    {new Date(e.timestamp).toLocaleString()}
+                    {formatDateTime(e.timestamp)}
                   </TableCell>
                 </TableRow>
               ))}
@@ -448,7 +449,7 @@ export function Dashboard() {
                           )}
                         </TableCell>
                         <TableCell className='text-xs'>
-                          {run.completed_at ? new Date(run.completed_at).toLocaleString() : '—'}
+                          {formatDateTime(run.completed_at)}
                         </TableCell>
                         <TableCell>
                           {run.status === 'completed' && (
