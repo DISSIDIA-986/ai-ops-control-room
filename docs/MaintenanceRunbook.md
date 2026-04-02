@@ -6,7 +6,7 @@ Operational procedures for the AI Ops Control Room.
 
 ```bash
 # Start backend
-cd backend && uvicorn app.main:app --reload --port 8000
+cd backend && uvicorn app.main:app --reload --port 8741
 
 # Start frontend
 cd frontend && pnpm dev

@@ -19,7 +19,7 @@ React 19 (Vite + TanStack Router)  →  FastAPI  →  SQLite
 
 1. **Service Registry** — Register and manage AI services, test LLM connections
 2. **Monitoring Dashboard** — Real-time metrics, drift detection, Quick Eval (7Q demo) and Full Eval (36Q) modes with real-time progress tracking, LLM-as-judge semantic scoring (optional)
-3. **Incident Triage** — Create incidents, 7-item troubleshooting checklist, LLM-generated summaries with human-in-the-loop approval
+3. **Incident Triage & Maintenance Planner** — Create incidents, 7-item troubleshooting checklist, LLM-generated summaries with human-in-the-loop approval, maintenance plan editor (risk level, rollback plan, validation steps, scheduled date, human approval)
 4. **Governance & Compliance** — Audit log, data policy documentation, compliance evidence export
 
 ## Prerequisites
@@ -122,4 +122,5 @@ Creates 6 historical evaluation runs showing score improvement over time (factua
 - `docs/ModelRiskRegister.md` — Risk assessment (MRR-001 through MRR-005)
 - `docs/EvalDatasetCard.md` — Golden Q&A dataset documentation
 - `docs/judge-audit-report.md` — DeepSeek V3 judge adversarial audit report
+- `docs/MaintenanceRunbook.md` — Operational procedures
 - `docs/MaintenanceRunbook.md` — Operational procedures
