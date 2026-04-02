@@ -96,7 +96,7 @@ def update_incident(
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
 
-    allowed_fields = {"checklist_json", "status", "maintenance_plan_json", "severity", "symptoms"}
+    allowed_fields = {"checklist_json", "status", "maintenance_plan_json", "severity", "symptoms", "timeline"}
     for key, value in update.items():
         if key in allowed_fields:
             if key in ("checklist_json", "maintenance_plan_json") and isinstance(value, dict):
