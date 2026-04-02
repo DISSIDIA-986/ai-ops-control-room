@@ -76,6 +76,14 @@ export function Incidents() {
   })
   const [draftSummary, setDraftSummary] = useState<string>('')
   const [draftRootCauses, setDraftRootCauses] = useState<string>('')
+  const [planForm, setPlanForm] = useState({
+    description: '',
+    risk_level: 'medium',
+    rollback_plan: '',
+    validation_steps: '',
+    scheduled_date: '',
+    human_approved: false,
+  })
 
   const handleCreate = () => {
     createIncident.mutate(form, {
@@ -122,6 +130,54 @@ export function Incidents() {
 
   const handleStatusChange = (incidentId: number, status: string) => {
     updateIncident.mutate({ id: incidentId, data: { status } })
+  }
+
+  const initPlanForm = (incident: Incident) => {
+    if (incident.maintenance_plan_json) {
+      const plan = JSON.parse(incident.maintenance_plan_json)
+      setPlanForm({
+        description: plan.description || '',
+        risk_level: plan.risk_level || 'medium',
+        rollback_plan: plan.rollback_plan || '',
+        validation_steps: Array.isArray(plan.validation_steps)
+          ? plan.validation_steps.join('\n')
+          : '',
+        scheduled_date: plan.scheduled_date || '',
+        human_approved: plan.human_approved || false,
+      })
+    } else {
+      setPlanForm({
+        description: '',
+        risk_level: 'medium',
+        rollback_plan: '',
+        validation_steps: '',
+        scheduled_date: '',
+        human_approved: false,
+      })
+    }
+  }
+
+  const handleSavePlan = (incidentId: number) => {
+    const planData = {
+      description: planForm.description,
+      risk_level: planForm.risk_level,
+      rollback_plan: planForm.rollback_plan,
+      validation_steps: planForm.validation_steps
+        .split('\n')
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0),
+      scheduled_date: planForm.scheduled_date,
+      human_approved: planForm.human_approved,
+    }
+
+    if (detailIncident) {
+      setDetailIncident({
+        ...detailIncident,
+        maintenance_plan_json: JSON.stringify(planData),
+      })
+    }
+
+    updateIncident.mutate({ id: incidentId, data: { maintenance_plan_json: planData } })
   }
 
   return (
@@ -278,6 +334,88 @@ export function Incidents() {
                 )}
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader>
+                <div className='flex items-center justify-between'>
+                  <CardTitle>Maintenance Plan</CardTitle>
+                  {detailIncident.maintenance_plan_json && (() => {
+                    const plan = JSON.parse(detailIncident.maintenance_plan_json)
+                    return plan.human_approved ? (
+                      <Badge className='bg-green-600'>Approved</Badge>
+                    ) : (
+                      <Badge variant='default'>Draft</Badge>
+                    )
+                  })()}
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className='space-y-4'>
+                  <div className='grid gap-2'>
+                    <Label>Description</Label>
+                    <Input
+                      value={planForm.description}
+                      onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })}
+                      placeholder='Brief description of the maintenance plan'
+                    />
+                  </div>
+                  <div className='grid gap-2'>
+                    <Label>Risk Level</Label>
+                    <Select
+                      value={planForm.risk_level}
+                      onValueChange={(v) => setPlanForm({ ...planForm, risk_level: v })}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value='low'>Low</SelectItem>
+                        <SelectItem value='medium'>Medium</SelectItem>
+                        <SelectItem value='high'>High</SelectItem>
+                        <SelectItem value='critical'>Critical</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className='grid gap-2'>
+                    <Label>Rollback Plan</Label>
+                    <Textarea
+                      value={planForm.rollback_plan}
+                      onChange={(e) => setPlanForm({ ...planForm, rollback_plan: e.target.value })}
+                      placeholder='Steps to revert if the update fails...'
+                    />
+                  </div>
+                  <div className='grid gap-2'>
+                    <Label>Validation Steps</Label>
+                    <Textarea
+                      value={planForm.validation_steps}
+                      onChange={(e) => setPlanForm({ ...planForm, validation_steps: e.target.value })}
+                      placeholder='One step per line, e.g.&#10;Run evaluation harness&#10;Check latency metrics&#10;Verify no PII in responses'
+                    />
+                  </div>
+                  <div className='grid gap-2'>
+                    <Label>Scheduled Date</Label>
+                    <Input
+                      type='date'
+                      value={planForm.scheduled_date}
+                      onChange={(e) => setPlanForm({ ...planForm, scheduled_date: e.target.value })}
+                    />
+                  </div>
+                  <div className='flex items-center gap-2'>
+                    <Checkbox
+                      checked={planForm.human_approved}
+                      onCheckedChange={(checked) =>
+                        setPlanForm({ ...planForm, human_approved: !!checked })
+                      }
+                    />
+                    <Label>I have reviewed and approve this maintenance plan</Label>
+                  </div>
+                  <Button
+                    onClick={() => handleSavePlan(detailIncident.id)}
+                    disabled={updateIncident.isPending}
+                  >
+                    {updateIncident.isPending ? 'Saving...' : 'Save Plan'}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         ) : (
           <div className='rounded-md border'>
@@ -305,6 +443,7 @@ export function Incidents() {
                       setDetailIncident(i)
                       setDraftSummary(i.llm_summary || '')
                       setDraftRootCauses(i.llm_root_cause || '')
+                      initPlanForm(i)
                     }}
                   >
                     <TableCell className='font-medium'>{i.title}</TableCell>
