@@ -8,7 +8,7 @@ class IncidentBase(SQLModel):
     severity: str = Field(max_length=20)  # critical | high | medium | low
     title: str = Field(max_length=300)
     symptoms: str
-    timeline: str | None = None
+    timeline: str | None = Field(default=None, max_length=2000)
 
 
 class Incident(IncidentBase, table=True):
@@ -32,7 +32,7 @@ class IncidentCreate(SQLModel):
     severity: str
     title: str
     symptoms: str
-    timeline: str | None = None
+    timeline: str | None = Field(default=None, max_length=2000)
 
 
 class IncidentRead(SQLModel):
