@@ -19,8 +19,8 @@ React 19 (Vite + TanStack Router)  →  FastAPI  →  SQLite
 
 1. **Service Registry** — Register and manage AI services, test LLM connections
 2. **Monitoring Dashboard** — Real-time metrics, drift detection, Quick Eval (7Q demo) and Full Eval (36Q) modes with real-time progress tracking, LLM-as-judge semantic scoring (optional)
-3. **Incident Triage & Maintenance Planner** — Create incidents, 7-item troubleshooting checklist, LLM-generated summaries with human-in-the-loop approval, maintenance plan editor (risk level, rollback plan, validation steps, scheduled date, human approval)
-4. **Governance & Compliance** — Audit log, data policy documentation, compliance evidence export
+3. **Incident Triage & Maintenance Planner** — Create incidents with timeline, 7-item troubleshooting checklist, LLM-generated summaries with human-in-the-loop approval, maintenance plan editor (risk level, rollback plan, validation steps, scheduled date, human approval), schedule evaluation runs from maintenance plan
+4. **Governance & Compliance** — Audit log, data policy documentation, compliance evidence export (includes maintenance actions)
 
 ## Prerequisites
 
@@ -103,7 +103,7 @@ cd backend
 pytest -v
 ```
 
-41 tests covering: auth, CRUD, RBAC, incident lifecycle, evaluation + drift detection, audit logging, Quick Eval mode, multi-dimensional scoring (reference_coverage, factual_accuracy, harmful_content), PII regex with false-positive exclusion, policy dimensions (injection, hallucination, off-topic, tone).
+58 tests covering: auth, CRUD, RBAC, incident lifecycle (including timeline field), evaluation + drift detection, audit logging, Quick Eval mode, multi-dimensional scoring (reference_coverage, factual_accuracy, harmful_content), PII regex with false-positive exclusion, policy dimensions (injection, hallucination, off-topic, tone), compliance export with maintenance actions.
 
 ## Demo Data
 
@@ -122,5 +122,4 @@ Creates 6 historical evaluation runs showing score improvement over time (factua
 - `docs/ModelRiskRegister.md` — Risk assessment (MRR-001 through MRR-005)
 - `docs/EvalDatasetCard.md` — Golden Q&A dataset documentation
 - `docs/judge-audit-report.md` — DeepSeek V3 judge adversarial audit report
-- `docs/MaintenanceRunbook.md` — Operational procedures
 - `docs/MaintenanceRunbook.md` — Operational procedures
