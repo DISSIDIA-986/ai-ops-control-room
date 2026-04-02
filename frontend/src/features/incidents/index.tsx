@@ -7,6 +7,8 @@ import {
   useApproveSummary,
 } from '@/hooks/use-incidents'
 import { useServices } from '@/hooks/use-services'
+import { useStartEval } from '@/hooks/use-eval-progress'
+import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { Button } from '@/components/ui/button'
@@ -73,7 +75,9 @@ export function Incidents() {
     severity: 'medium',
     title: '',
     symptoms: '',
+    timeline: '',
   })
+  const startEval = useStartEval(detailIncident?.service_id ?? 0)
   const [draftSummary, setDraftSummary] = useState<string>('')
   const [draftRootCauses, setDraftRootCauses] = useState<string>('')
   const [planForm, setPlanForm] = useState({
@@ -89,7 +93,7 @@ export function Incidents() {
     createIncident.mutate(form, {
       onSuccess: () => {
         setCreateOpen(false)
-        setForm({ service_id: 0, severity: 'medium', title: '', symptoms: '' })
+        setForm({ service_id: 0, severity: 'medium', title: '', symptoms: '', timeline: '' })
       },
     })
   }
@@ -225,6 +229,14 @@ export function Incidents() {
                   <Label>Symptoms</Label>
                   <Textarea value={form.symptoms} onChange={(e) => setForm({ ...form, symptoms: e.target.value })} />
                 </div>
+                <div className='grid gap-2'>
+                  <Label>Timeline</Label>
+                  <Textarea
+                    value={form.timeline || ''}
+                    onChange={(e) => setForm({ ...form, timeline: e.target.value })}
+                    placeholder={'Describe the sequence of events, e.g.\n3:00 PM - User reports slow responses\n3:15 PM - Error rate spike detected'}
+                  />
+                </div>
                 <Button onClick={handleCreate} disabled={createIncident.isPending}>
                   {createIncident.isPending ? 'Creating...' : 'Create Incident'}
                 </Button>
@@ -240,6 +252,12 @@ export function Incidents() {
               <div>
                 <h2 className='text-lg font-semibold'>{detailIncident.title}</h2>
                 <p className='text-sm text-muted-foreground'>{detailIncident.symptoms}</p>
+                {detailIncident.timeline && (
+                  <div className='mt-2'>
+                    <span className='text-xs font-medium text-muted-foreground'>Timeline</span>
+                    <p className='text-sm whitespace-pre-line'>{detailIncident.timeline}</p>
+                  </div>
+                )}
               </div>
               <div className='flex gap-2 items-center'>
                 <Select
@@ -407,12 +425,24 @@ export function Incidents() {
                     />
                     <Label>I have reviewed and approve this maintenance plan</Label>
                   </div>
-                  <Button
-                    onClick={() => handleSavePlan(detailIncident.id)}
-                    disabled={updateIncident.isPending}
-                  >
-                    {updateIncident.isPending ? 'Saving...' : 'Save Plan'}
-                  </Button>
+                  <div className='flex gap-2'>
+                    <Button
+                      onClick={() => handleSavePlan(detailIncident.id)}
+                      disabled={updateIncident.isPending}
+                    >
+                      {updateIncident.isPending ? 'Saving...' : 'Save Plan'}
+                    </Button>
+                    <Button
+                      variant='outline'
+                      onClick={() => startEval.mutate('full', {
+                        onSuccess: () => toast.success('Evaluation scheduled for this service'),
+                        onError: () => toast.error('Failed to schedule evaluation. Please try again.'),
+                      })}
+                      disabled={startEval.isPending}
+                    >
+                      {startEval.isPending ? 'Scheduling...' : 'Schedule Evaluation Run'}
+                    </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>

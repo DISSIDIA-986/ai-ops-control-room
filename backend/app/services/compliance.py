@@ -1,5 +1,6 @@
 """Compliance export — generates JSON evidence package."""
 
+import json
 from datetime import datetime, timezone
 
 from sqlmodel import Session, select
@@ -61,9 +62,21 @@ def generate_compliance_export(session: Session, start_date: datetime, end_date:
                 "severity": i.severity,
                 "status": i.status,
                 "human_approved": i.human_approved,
+                "timeline": i.timeline,
+                "maintenance_plan": json.loads(i.maintenance_plan_json) if i.maintenance_plan_json else None,
                 "created_at": i.created_at.isoformat(),
             }
             for i in incidents
+        ],
+        "maintenance_actions": [
+            {
+                "incident_id": i.id,
+                "incident_title": i.title,
+                "plan": json.loads(i.maintenance_plan_json),
+                "created_at": i.created_at.isoformat(),
+            }
+            for i in incidents
+            if i.maintenance_plan_json
         ],
         "audit_log": [
             {

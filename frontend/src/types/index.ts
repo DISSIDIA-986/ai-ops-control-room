@@ -80,6 +80,7 @@ export interface Incident {
   severity: string
   title: string
   symptoms: string
+  timeline: string | null
   checklist_json: string | null
   llm_summary: string | null
   llm_root_cause: string | null
@@ -96,6 +97,7 @@ export interface IncidentCreate {
   severity: string
   title: string
   symptoms: string
+  timeline?: string
 }
 
 export interface EvalRunStatus {
