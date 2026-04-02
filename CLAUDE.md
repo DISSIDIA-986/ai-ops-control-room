@@ -41,3 +41,9 @@ Key routing rules:
 - Design system, brand → invoke design-consultation
 - Visual audit, design polish → invoke design-review
 - Architecture review → invoke plan-eng-review
+
+## 项目规则
+- SQLite: create_all() 不会添加列到已有表，必须用 ALTER TABLE
+- 检查 .env 变量命名约定（DEEPEVAL_JUDGE_* vs DEEPSEEK_*）
+- LLM-as-judge: 区分 factual_accuracy 和 harmful_content
+- 测试用 python -m pytest tests/ -v --tb=short
