@@ -17,17 +17,36 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from openai import OpenAI
 from sqlmodel import Session, select
+
+logger = logging.getLogger(__name__)
+
+# Sync Langfuse env vars BEFORE importing langfuse.openai so the drop-in
+# picks them up. Idempotent; safe if main.py already called it.
+from backend.app.observability import init_langfuse
+
+init_langfuse()
 
 from backend.app.config import settings
 from backend.app.database import engine
 from backend.app.llm import client as llm_client
 from backend.app.llm.client import LLMUnavailableError
+
+# Drop-in replacement for openai when Langfuse is available and active —
+# auto-traces all DeepSeek judge calls. Fall back to the plain SDK if the
+# langfuse package is missing or broken so a bad observability layer can't
+# crash the whole API at startup (evaluations router + scheduler both
+# eager-import this module).
+if settings.langfuse_active:
+    try:
+        from langfuse.openai import OpenAI  # type: ignore[assignment]
+    except ImportError:
+        logger.warning("langfuse.openai unavailable — falling back to plain OpenAI SDK")
+        from openai import OpenAI
+else:
+    from openai import OpenAI
 from backend.app.models.eval_run import EvalRun, EvalQuestionResult
 from backend.app.models.eval_result import EvalResult
-
-logger = logging.getLogger(__name__)
 
 GOLDEN_QA_PATH = Path(__file__).parent.parent.parent.parent / "data" / "golden_qa.json"
 

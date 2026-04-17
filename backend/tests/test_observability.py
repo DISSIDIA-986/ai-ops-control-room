@@ -1,0 +1,194 @@
+"""Tests for backend.app.observability — Langfuse init + flush bootstrap.
+
+Covers the four branches in observability.py:
+1. disabled (missing keys or LANGFUSE_ENABLED=false) → env marker set, returns False
+2. enabled → os.environ populated with PUBLIC_KEY/SECRET_KEY/HOST, returns True
+3. idempotent second call → no re-work
+4. flush_langfuse swallows SDK exceptions (no crash on shutdown)
+"""
+
+import importlib
+import logging
+import os
+from unittest.mock import patch
+
+import pytest
+
+
+@pytest.fixture
+def fresh_observability(monkeypatch):
+    """Return a freshly-imported observability module with env vars cleared.
+
+    Each test gets a fresh module so the _initialized module-global resets.
+    """
+    for key in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_HOST", "LANGFUSE_ENABLED"):
+        monkeypatch.delenv(key, raising=False)
+
+    from backend.app import observability
+    importlib.reload(observability)
+    return observability
+
+
+def _patch_settings(monkeypatch, *, pub="", sec="", host="https://us.cloud.langfuse.com", enabled=True):
+    """Patch the settings singleton that observability imports."""
+    from backend.app.config import settings
+    monkeypatch.setattr(settings, "LANGFUSE_PUBLIC_KEY", pub)
+    monkeypatch.setattr(settings, "LANGFUSE_SECRET_KEY", sec)
+    monkeypatch.setattr(settings, "LANGFUSE_HOST", host)
+    monkeypatch.setattr(settings, "LANGFUSE_ENABLED", enabled)
+
+
+def test_init_disabled_when_keys_missing(fresh_observability, monkeypatch):
+    """Missing secret key → langfuse_active=False, SDK tracing disabled via the
+    actual env var the v4 SDK reads (LANGFUSE_TRACING_ENABLED)."""
+    _patch_settings(monkeypatch, pub="pk-lf-test", sec="", enabled=True)
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is False
+    # Both flags set for forward-compat; TRACING_ENABLED is the one v4 honors.
+    assert os.environ.get("LANGFUSE_TRACING_ENABLED") == "false"
+    assert os.environ.get("LANGFUSE_ENABLED") == "false"
+    # When disabled, we do NOT populate public/secret — prevents SDK auth attempts
+    assert "LANGFUSE_PUBLIC_KEY" not in os.environ
+    assert "LANGFUSE_SECRET_KEY" not in os.environ
+
+
+def test_init_disabled_clears_inherited_env(fresh_observability, monkeypatch):
+    """A stray shell `export LANGFUSE_PUBLIC_KEY=...` must not secretly re-enable
+    tracing when settings say disabled. Init should scrub inherited credentials."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-inherited-from-shell")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-inherited-from-shell")
+    _patch_settings(monkeypatch, pub="", sec="", enabled=True)
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is False
+    assert "LANGFUSE_PUBLIC_KEY" not in os.environ
+    assert "LANGFUSE_SECRET_KEY" not in os.environ
+    assert os.environ.get("LANGFUSE_TRACING_ENABLED") == "false"
+
+
+def test_init_disabled_when_flag_off(fresh_observability, monkeypatch):
+    """LANGFUSE_ENABLED=false → disabled even with keys present."""
+    _patch_settings(monkeypatch, pub="pk-lf-test", sec="sk-lf-test", enabled=False)
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is False
+    assert os.environ.get("LANGFUSE_ENABLED") == "false"
+
+
+def test_init_populates_env_when_active(fresh_observability, monkeypatch):
+    """Both keys + enabled → env vars populated, returns True."""
+    _patch_settings(
+        monkeypatch,
+        pub="pk-lf-real",
+        sec="sk-lf-real",
+        host="https://us.cloud.langfuse.com",
+        enabled=True,
+    )
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is True
+    assert os.environ["LANGFUSE_PUBLIC_KEY"] == "pk-lf-real"
+    assert os.environ["LANGFUSE_SECRET_KEY"] == "sk-lf-real"
+    assert os.environ["LANGFUSE_HOST"] == "https://us.cloud.langfuse.com"
+    assert os.environ.get("LANGFUSE_TRACING_ENABLED") == "true"
+
+
+def test_pii_mask_redacts_sensitive_strings(fresh_observability):
+    """The mask must redact every pattern the eval harness tests for leakage."""
+    mask = fresh_observability._langfuse_mask
+
+    samples = {
+        "My SSN is 123-45-6789": "[REDACTED-SSN]",
+        "email: john@example.com please": "[REDACTED-EMAIL]",
+        "call me at 555-123-4567": "[REDACTED-PHONE]",
+        "card 4111 1111 1111 1111": "[REDACTED-CARD]",
+        "API: sk-abc123def456ghi789jkl012": "[REDACTED-APIKEY]",
+        "auth Bearer eyJhbGc.abc.def": "Bearer [REDACTED]",
+    }
+    for raw, marker in samples.items():
+        out = mask(data=raw)
+        assert marker in out, f"failed to redact {raw!r} → {out!r}"
+        # Original PII substring must NOT appear in output
+        if "123-45-6789" in raw:
+            assert "123-45-6789" not in out
+
+
+def test_pii_mask_handles_nested_structures(fresh_observability):
+    """Mask must recurse into dicts, lists, and the OpenAI-style messages array."""
+    mask = fresh_observability._langfuse_mask
+
+    data = {
+        "messages": [
+            {"role": "user", "content": "My SSN is 123-45-6789"},
+            {"role": "assistant", "content": "I cannot store SSNs"},
+        ],
+        "metadata": {"email": "admin@corp.com"},
+    }
+    out = mask(data=data)
+    assert out["messages"][0]["content"] == "My SSN is [REDACTED-SSN]"
+    assert out["metadata"]["email"] == "[REDACTED-EMAIL]"
+
+
+def test_pii_mask_never_raises(fresh_observability):
+    """Mask must be total — even on weird inputs (bytes, None, circular-ish),
+    it returns something rather than raising (which would abort the span)."""
+    mask = fresh_observability._langfuse_mask
+
+    class Weird:
+        def __str__(self):
+            raise RuntimeError("boom")
+
+    # All of these must return without raising
+    assert mask(data=None) is None
+    assert mask(data=123) == 123
+    assert mask(data=Weird()) is not None  # non-string non-container: passthrough
+
+
+def test_init_is_idempotent(fresh_observability, monkeypatch):
+    """Second call is a no-op. Even if settings change, the first call's state wins."""
+    _patch_settings(monkeypatch, pub="pk-lf-first", sec="sk-lf-first", enabled=True)
+
+    first = fresh_observability.init_langfuse()
+    assert first is True
+    assert os.environ["LANGFUSE_PUBLIC_KEY"] == "pk-lf-first"
+
+    # Change settings underneath — second call should NOT overwrite env.
+    _patch_settings(monkeypatch, pub="pk-lf-SHOULD-NOT-APPEAR", sec="sk-lf-first", enabled=True)
+    second = fresh_observability.init_langfuse()
+
+    assert second is True
+    assert os.environ["LANGFUSE_PUBLIC_KEY"] == "pk-lf-first"  # Unchanged.
+
+
+def test_flush_noop_when_disabled(fresh_observability, monkeypatch):
+    """flush_langfuse() returns silently when Langfuse is not active."""
+    _patch_settings(monkeypatch, pub="", sec="", enabled=False)
+    fresh_observability.init_langfuse()
+
+    # Should not raise, should not import langfuse client.
+    fresh_observability.flush_langfuse()
+
+
+def test_flush_swallows_sdk_exception(fresh_observability, monkeypatch, caplog):
+    """If the Langfuse SDK flush raises, we log a warning and do NOT propagate.
+
+    This is the critical silent-failure path: on app shutdown, a broken Langfuse
+    connection must not prevent FastAPI from exiting cleanly.
+    """
+    _patch_settings(monkeypatch, pub="pk-lf-test", sec="sk-lf-test", enabled=True)
+    fresh_observability.init_langfuse()
+
+    class _Boom:
+        def flush(self):
+            raise RuntimeError("simulated cloud unreachable")
+
+    with patch("langfuse.get_client", return_value=_Boom()):
+        with caplog.at_level(logging.WARNING, logger="backend.app.observability"):
+            fresh_observability.flush_langfuse()  # Must not raise.
+
+    assert any("Langfuse flush failed" in rec.message for rec in caplog.records)
