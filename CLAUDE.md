@@ -17,12 +17,11 @@ Do not deviate without explicit user approval.
 In QA mode, flag any code that doesn't match DESIGN.md.
 
 ## Deployment
-- **Public URL:** `https://aiops.dissidia.tech/`
-- **Cloudflare Tunnel:** `com.cloudflared-yupoca24` (LaunchAgent, auto-starts on boot)
-- **Ingress:** `aiops.dissidia.tech → localhost:5790` (frontend)
+- **Public URL:** `https://aiops.dissidia.me/`
+- **Cloudflare Tunnel:** `com.cloudflared-dissidia-me` (LaunchAgent, auto-starts on boot)
+- **Ingress:** `aiops.dissidia.me → localhost:5790` (frontend)
 - **Local dev:** Backend `:8741`, Frontend `:5790` — manage with `./scripts/dev.sh start|stop|status|restart`
-- **Known issue:** SAIT campus network blocks `dissidia.tech` (category: "grayware"). Use `localhost:5790` for on-campus demos, or phone hotspot to bypass.
-- **Tunnel logs:** `/tmp/cloudflared-yupoca24.err`
+- **Tunnel logs:** `/tmp/cloudflared-dissidia-me.err`
 
 ## Skill routing
 
