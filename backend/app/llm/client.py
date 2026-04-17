@@ -6,7 +6,31 @@ import time
 
 import httpx
 
+# Sync Langfuse env vars BEFORE importing langfuse SDK so @observe picks them up.
+# Idempotent; safe if main.py already called it.
+from backend.app.observability import init_langfuse
+
+init_langfuse()
+
 from backend.app.config import settings
+
+try:
+    from langfuse import get_client, observe
+    _LANGFUSE_OK = True
+except ImportError:
+    # Only ImportError is a legitimate "langfuse missing" signal. Any other
+    # exception from the SDK import is a real problem that should surface,
+    # not be silently swallowed into a no-op decorator that hides the loss
+    # of observability forever.
+    _LANGFUSE_OK = False
+
+    def observe(*dargs, **dkwargs):  # type: ignore[misc]
+        """No-op decorator fallback when Langfuse package is not installed."""
+        def _wrap(fn):
+            return fn
+        if dargs and callable(dargs[0]):
+            return dargs[0]
+        return _wrap
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +112,7 @@ def test_connection(url: str | None = None, model: str | None = None) -> dict:
         return {"success": False, "latency_ms": None, "error": str(e)}
 
 
+@observe(as_type="generation", name="ollama-chat")
 def chat(messages: list[dict], model: str | None = None, timeout: int | None = None) -> str:
     """Send messages to LLM and return response text.
 
@@ -118,6 +143,26 @@ def chat(messages: list[dict], model: str | None = None, timeout: int | None = N
     content = data.get("message", {}).get("content", "")
     if not content or not content.strip():
         raise ValueError("Ollama returned empty response content")
+
+    # Enrich the Langfuse generation with model + usage (Ollama counts tokens
+    # via prompt_eval_count / eval_count). No-op if Langfuse disabled.
+    if _LANGFUSE_OK and settings.langfuse_active:
+        try:
+            get_client().update_current_generation(
+                model=model,
+                input=messages,
+                output=content,
+                usage_details={
+                    "input": data.get("prompt_eval_count"),
+                    "output": data.get("eval_count"),
+                },
+                metadata={"provider": "ollama", "think_disabled": settings.LLM_DISABLE_THINKING},
+            )
+        except Exception as exc:
+            # Warn (not debug) — silent failure here was caught in review
+            # as hiding loss of observability in production.
+            logger.warning("Langfuse generation update failed: %s", exc)
+
     return content
 
 
@@ -142,6 +187,7 @@ def calculate_adaptive_timeout(warmup_seconds: float) -> int:
     return max(settings.LLM_TIMEOUT_MIN, min(settings.LLM_TIMEOUT_MAX, adaptive))
 
 
+@observe(name="incident-summary")
 def generate_summary(symptoms: str, checklist_summary: str, service_name: str, severity: str) -> dict:
     """Generate incident summary via LLM. Returns parsed dict or raw fallback (M8)."""
     prompt = f"""You are an AI operations analyst. Given the following incident details,
