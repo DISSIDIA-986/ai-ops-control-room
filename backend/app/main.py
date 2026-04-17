@@ -7,7 +7,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.app.config import settings
+from backend.app.observability import flush_langfuse, init_langfuse
 from backend.app.database import create_db_and_tables
+
+# Sync Langfuse credentials from settings into os.environ so that any downstream
+# `from langfuse.openai import OpenAI` or `from langfuse import observe` picks
+# up correct env vars. Idempotent.
+init_langfuse()
 from backend.app.middleware.audit import AuditMiddleware
 from backend.app.jobs.scheduler import scheduler
 from backend.app.jobs.tasks import generate_telemetry, run_scheduled_eval
@@ -49,8 +55,11 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # Shutdown
-    scheduler.shutdown(wait=False)
+    # Shutdown: wait for in-flight background jobs to finish emitting spans
+    # before flushing Langfuse, otherwise late spans get dropped in the race
+    # between scheduler teardown and OTel batch drain.
+    scheduler.shutdown(wait=True)
+    flush_langfuse()
 
 
 app = FastAPI(

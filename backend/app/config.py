@@ -36,7 +36,22 @@ class Settings(BaseSettings):
     TELEMETRY_INTERVAL_SECONDS: int = 60
     EVAL_INTERVAL_HOURS: int = 4
 
+    # Langfuse Observability — optional, auto-disables if keys missing
+    LANGFUSE_PUBLIC_KEY: str = ""
+    LANGFUSE_SECRET_KEY: str = ""
+    LANGFUSE_HOST: str = "https://us.cloud.langfuse.com"
+    LANGFUSE_ENABLED: bool = True
+
     model_config = {"env_file": ".env", "extra": "ignore"}
+
+    @property
+    def langfuse_active(self) -> bool:
+        """Langfuse is active only when enabled AND keys are set."""
+        return bool(
+            self.LANGFUSE_ENABLED
+            and self.LANGFUSE_PUBLIC_KEY
+            and self.LANGFUSE_SECRET_KEY
+        )
 
     @property
     def deepseek_api_key(self) -> str:
