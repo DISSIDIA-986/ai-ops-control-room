@@ -41,9 +41,12 @@ export function DatePicker({
           captionLayout='dropdown'
           selected={selected}
           onSelect={onSelect}
-          disabled={(date: Date) =>
-            date > new Date() || date < new Date('1900-01-01')
-          }
+          disabled={(date: Date) => {
+            // Disable past dates (before today)
+            const today = new Date()
+            today.setHours(0, 0, 0, 0)
+            return date < today
+          }}
         />
       </PopoverContent>
     </Popover>

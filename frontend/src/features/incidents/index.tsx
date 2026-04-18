@@ -35,6 +35,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DatePicker } from '@/components/date-picker'
 import type { IncidentCreate, Incident } from '@/types'
 import { formatDateTime } from '@/lib/utils'
 
@@ -416,10 +417,15 @@ export function Incidents() {
                   </div>
                   <div className='grid gap-2'>
                     <Label>Scheduled Date</Label>
-                    <Input
-                      type='date'
-                      value={planForm.scheduled_date}
-                      onChange={(e) => setPlanForm({ ...planForm, scheduled_date: e.target.value })}
+                    <DatePicker
+                      selected={planForm.scheduled_date ? new Date(planForm.scheduled_date) : undefined}
+                      onSelect={(date) => 
+                        setPlanForm({ 
+                          ...planForm, 
+                          scheduled_date: date ? date.toISOString().split('T')[0] : '' 
+                        })
+                      }
+                      placeholder='Pick a date'
                     />
                   </div>
                   <div className='flex items-center gap-2'>
