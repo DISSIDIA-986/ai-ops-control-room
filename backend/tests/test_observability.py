@@ -169,6 +169,44 @@ def test_falsey_env_forms_all_disable_tracing(fresh_observability, monkeypatch, 
     assert active is False, f"{falsey!r} should disable tracing (pydantic accepts it as bool False)"
 
 
+def test_creds_must_not_mix_across_sources(fresh_observability, monkeypatch, caplog):
+    """REGRESSION (Codex P2): Langfuse authenticates (public_key, secret_key) as
+    an atomic pair. Mixing public from .env with secret from shell creates a
+    client that reports healthy here but gets every ingest rejected by the
+    server. Each source must provide BOTH or be ignored."""
+    # .env provides ONLY public key; shell provides ONLY secret key
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "")  # explicitly clear shell pub
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-FROM-SHELL")
+    _patch_settings(monkeypatch, pub="pk-lf-FROM-DOTENV", sec="", enabled=True)
+
+    with caplog.at_level(logging.WARNING, logger="backend.app.observability"):
+        active = fresh_observability.init_langfuse()
+
+    assert active is False, "must not mix pub from .env with sec from shell"
+    # Verify warnings surfaced the misconfiguration
+    msgs = " ".join(r.message for r in caplog.records)
+    assert ".env provides only one" in msgs
+    assert "Shell env provides only one" in msgs
+
+
+def test_dotenv_complete_pair_wins_over_incomplete_shell(fresh_observability, monkeypatch):
+    """When both sources have keys but shell is incomplete, use .env's pair."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-shell-only")  # shell incomplete
+    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
+    _patch_settings(
+        monkeypatch,
+        pub="pk-lf-dotenv-complete",
+        sec="sk-lf-dotenv-complete",
+        enabled=True,
+    )
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is True
+    assert os.environ["LANGFUSE_PUBLIC_KEY"] == "pk-lf-dotenv-complete"
+    assert os.environ["LANGFUSE_SECRET_KEY"] == "sk-lf-dotenv-complete"
+
+
 def test_is_langfuse_active_mirrors_init_result(fresh_observability, monkeypatch):
     """REGRESSION (Codex P1-1): downstream modules (eval_harness, llm/client)
     gate on is_langfuse_active() instead of settings.langfuse_active, so the
