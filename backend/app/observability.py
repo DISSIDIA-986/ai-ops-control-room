@@ -75,6 +75,25 @@ def _load_dotenv_langfuse_keys() -> dict[str, str]:
 logger = logging.getLogger(__name__)
 
 _initialized = False
+_active = False  # set by init_langfuse(); source of truth for downstream gates
+
+# Values pydantic-settings' BaseSettings treats as falsey for bool fields.
+# Kept explicit so observability's manual parsing stays in sync with the
+# rest of the app's bool handling — operators using LANGFUSE_ENABLED=0 or
+# LANGFUSE_TRACING_ENABLED=off must still disable tracing.
+_FALSEY = {"false", "0", "off", "no", "n", "f"}
+
+
+def is_langfuse_active() -> bool:
+    """Return whether Langfuse tracing is enabled in this process.
+
+    Downstream code (eval_harness, llm/client) MUST gate on this, not on
+    `settings.langfuse_active`, so their view stays consistent with whatever
+    init_langfuse() decided — including the shell-env-only deployment path
+    where the .env-authoritative settings object may disagree with the
+    resolved runtime credentials.
+    """
+    return _active
 
 # PII patterns — same set the eval harness uses for detection. Kept in sync
 # with eval_harness.PII_PATTERNS (duplicated deliberately to avoid an import
@@ -131,9 +150,9 @@ def init_langfuse() -> bool:
 
     Idempotent — subsequent calls are no-ops.
     """
-    global _initialized
+    global _initialized, _active
     if _initialized:
-        return settings.langfuse_active
+        return _active
 
     # Precedence: .env file > shell env.
     # - `.env` wins when present (fixes traces-landing-in-wrong-project from a
@@ -167,12 +186,15 @@ def init_langfuse() -> bool:
     sec = dotenv_sec or shell_sec
     host = dotenv_host or shell_host or "https://us.cloud.langfuse.com"
 
-    # Resolve enabled flag: any explicit "false" wins (from either source).
+    # Resolve enabled flag: any explicit falsey wins (from either source).
+    # Accepts the same forms pydantic-settings does for bool fields — a
+    # privacy-sensitive deployment using LANGFUSE_ENABLED=0 or =off MUST
+    # disable tracing, not silently enable it because we only matched "false".
     # Missing flag means default-on, matching SDK behavior.
     enabled = True
-    if dotenv_enabled_raw == "false":
+    if dotenv_enabled_raw in _FALSEY:
         enabled = False
-    elif shell_enabled_raw == "false" or shell_tracing_raw == "false":
+    elif shell_enabled_raw in _FALSEY or shell_tracing_raw in _FALSEY:
         enabled = False
 
     is_active = enabled and bool(pub and sec)
@@ -184,7 +206,7 @@ def init_langfuse() -> bool:
         # Only scrub creds if .env explicitly opted out; if the user set them
         # in the shell but disabled via flag, leave the keys so re-enabling at
         # runtime (e.g., a debug endpoint) doesn't require restarting with env.
-        if dotenv_enabled_raw == "false" or not (pub and sec):
+        if dotenv_enabled_raw in _FALSEY or not (pub and sec):
             for k in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
                 os.environ.pop(k, None)
         logger.info(
@@ -192,6 +214,7 @@ def init_langfuse() -> bool:
             ", LANGFUSE_ENABLED=false" if not enabled else "",
         )
         _initialized = True
+        _active = False
         return False
 
     # Write resolved values to os.environ so the Langfuse SDK sees them.
@@ -218,15 +241,18 @@ def init_langfuse() -> bool:
         logger.warning("Langfuse SDK not installed — tracing inert: %s", exc)
         os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
         _initialized = True
+        _active = False
         return False
     except Exception as exc:
         # Don't let a bad Langfuse init crash the app at startup.
         logger.warning("Langfuse init failed, tracing disabled: %s", exc)
         os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
         _initialized = True
+        _active = False
         return False
 
     _initialized = True
+    _active = True
     return True
 
 
