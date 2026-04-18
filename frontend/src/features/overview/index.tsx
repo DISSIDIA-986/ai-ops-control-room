@@ -56,7 +56,7 @@ function DiagramCard({ diagram }: { diagram: typeof DIAGRAMS[DiagramKey] }) {
           </div>
         </button>
       </DialogTrigger>
-      <DialogContent className='max-w-[95vw] max-h-[95vh] p-4 overflow-auto'>
+      <DialogContent className='max-w-[95vw] sm:max-w-[95vw] max-h-[95vh] p-4 overflow-auto'>
         <DialogHeader>
           <DialogTitle>{diagram.title}</DialogTitle>
         </DialogHeader>
