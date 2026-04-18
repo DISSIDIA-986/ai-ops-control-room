@@ -71,6 +71,7 @@ export function Registry() {
   const [editingService, setEditingService] = useState<Service | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [serviceToDelete, setServiceToDelete] = useState<{ id: number; name: string } | null>(null)
+  const [testingServiceId, setTestingServiceId] = useState<number | null>(null)
   const user = useAuthStore((s) => s.auth.user)
   const isViewer = user?.role?.includes('viewer')
   const isAdmin = user?.role?.includes('admin')
@@ -86,8 +87,10 @@ export function Registry() {
 
   const handleTest = (id: number) => {
     const service = services?.find((s) => s.id === id)
+    setTestingServiceId(id)
     testConnection.mutate(id, {
       onSuccess: (result) => {
+        setTestingServiceId(null)
         if (result.success) {
           toast.success(`Connection successful! Latency: ${result.latency_ms?.toFixed(0)}ms`, {
             description: `Service: ${service?.name}`,
@@ -97,6 +100,9 @@ export function Registry() {
             description: `Service: ${service?.name}`,
           })
         }
+      },
+      onError: () => {
+        setTestingServiceId(null)
       },
     })
   }
@@ -233,10 +239,10 @@ export function Registry() {
                           size='sm'
                           variant='outline'
                           onClick={() => handleTest(s.id)}
-                          disabled={testConnection.isPending}
+                          disabled={testingServiceId !== null}
                           className='w-[100px] shrink-0'
                         >
-                          {testConnection.isPending ? (
+                          {testingServiceId === s.id ? (
                             <>
                               <Loader2 className='mr-2 h-4 w-4 animate-spin' />
                               Testing
