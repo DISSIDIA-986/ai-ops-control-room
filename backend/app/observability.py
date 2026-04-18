@@ -115,44 +115,72 @@ def init_langfuse() -> bool:
     if _initialized:
         return settings.langfuse_active
 
-    # Read the project's .env directly. This bypasses pydantic-settings'
-    # shell-env > dotenv priority so a stray `export LANGFUSE_PUBLIC_KEY=...`
-    # from another project can't silently redirect our traces.
+    # Precedence: .env file > shell env.
+    # - `.env` wins when present (fixes traces-landing-in-wrong-project from a
+    #   stray sibling-project `export LANGFUSE_PUBLIC_KEY=...` in the shell).
+    # - Shell env is still respected when `.env` lacks credentials, so container
+    #   / Kubernetes / CI deployments that inject creds via process env keep
+    #   working. Never silently drop them.
     dotenv_keys = _load_dotenv_langfuse_keys()
     dotenv_pub = dotenv_keys.get("LANGFUSE_PUBLIC_KEY", "").strip()
     dotenv_sec = dotenv_keys.get("LANGFUSE_SECRET_KEY", "").strip()
-    dotenv_host = dotenv_keys.get("LANGFUSE_HOST", "").strip() or "https://us.cloud.langfuse.com"
-    dotenv_enabled = dotenv_keys.get("LANGFUSE_ENABLED", "true").strip().lower() != "false"
+    dotenv_host = dotenv_keys.get("LANGFUSE_HOST", "").strip()
+    dotenv_enabled_raw = dotenv_keys.get("LANGFUSE_ENABLED", "").strip().lower()
 
-    has_dotenv_creds = bool(dotenv_pub and dotenv_sec)
-    is_active = dotenv_enabled and has_dotenv_creds
+    shell_pub = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip()
+    shell_sec = os.environ.get("LANGFUSE_SECRET_KEY", "").strip()
+    shell_host = os.environ.get("LANGFUSE_HOST", "").strip()
+    shell_enabled_raw = os.environ.get("LANGFUSE_ENABLED", "").strip().lower()
+    shell_tracing_raw = os.environ.get("LANGFUSE_TRACING_ENABLED", "").strip().lower()
 
-    # Warn loudly if shell env conflicts with .env. Silent mismatch was the
-    # root cause of traces landing in the wrong project for ~2 hours.
-    shell_pub = os.environ.get("LANGFUSE_PUBLIC_KEY", "")
-    if has_dotenv_creds and shell_pub and shell_pub != dotenv_pub:
+    # Warn loudly on a credential conflict — this was the root cause of a
+    # 2-hour misdiagnosis: stray shell key silently overrode .env.
+    if dotenv_pub and shell_pub and shell_pub != dotenv_pub:
         logger.warning(
             "Shell LANGFUSE_PUBLIC_KEY (%s...) differs from .env (%s...). "
             ".env wins. Unset shell env vars if this is unexpected.",
             shell_pub[:20], dotenv_pub[:20],
         )
 
+    # Resolve effective creds: .env first, fall back to shell env.
+    pub = dotenv_pub or shell_pub
+    sec = dotenv_sec or shell_sec
+    host = dotenv_host or shell_host or "https://us.cloud.langfuse.com"
+
+    # Resolve enabled flag: any explicit "false" wins (from either source).
+    # Missing flag means default-on, matching SDK behavior.
+    enabled = True
+    if dotenv_enabled_raw == "false":
+        enabled = False
+    elif shell_enabled_raw == "false" or shell_tracing_raw == "false":
+        enabled = False
+
+    is_active = enabled and bool(pub and sec)
+
     if not is_active:
         # SDK reads LANGFUSE_TRACING_ENABLED (v3+). Set both for forward-compat.
         os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
         os.environ["LANGFUSE_ENABLED"] = "false"
-        for k in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
-            os.environ.pop(k, None)
-        logger.info("Langfuse disabled (missing keys or LANGFUSE_ENABLED=false)")
+        # Only scrub creds if .env explicitly opted out; if the user set them
+        # in the shell but disabled via flag, leave the keys so re-enabling at
+        # runtime (e.g., a debug endpoint) doesn't require restarting with env.
+        if dotenv_enabled_raw == "false" or not (pub and sec):
+            for k in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+                os.environ.pop(k, None)
+        logger.info(
+            "Langfuse disabled (no creds%s)",
+            ", LANGFUSE_ENABLED=false" if not enabled else "",
+        )
         _initialized = True
         return False
 
-    # .env is the source of truth. Overwrite os.environ so the Langfuse SDK
-    # (which reads from os.environ) sees the correct project's credentials.
-    os.environ["LANGFUSE_PUBLIC_KEY"] = dotenv_pub
-    os.environ["LANGFUSE_SECRET_KEY"] = dotenv_sec
-    os.environ["LANGFUSE_HOST"] = dotenv_host
+    # Write resolved values to os.environ so the Langfuse SDK sees them.
+    os.environ["LANGFUSE_PUBLIC_KEY"] = pub
+    os.environ["LANGFUSE_SECRET_KEY"] = sec
+    os.environ["LANGFUSE_HOST"] = host
     os.environ["LANGFUSE_TRACING_ENABLED"] = "true"
+    # Track for logging which source was used, so operators can tell at a glance.
+    cred_source = ".env" if dotenv_pub else "shell-env"
 
     # Install the mask by constructing the global Langfuse client with it.
     # All subsequent `get_client()` calls and `langfuse.openai` tracing will
@@ -163,8 +191,8 @@ def init_langfuse() -> bool:
 
         Langfuse(mask=_langfuse_mask)
         logger.info(
-            "Langfuse enabled → host=%s project-pub=%s... (PII mask installed)",
-            dotenv_host, dotenv_pub[:20],
+            "Langfuse enabled → host=%s pub=%s... source=%s (PII mask installed)",
+            host, pub[:20], cred_source,
         )
     except ImportError as exc:
         logger.warning("Langfuse SDK not installed — tracing inert: %s", exc)
