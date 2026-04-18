@@ -89,7 +89,6 @@ _active = False  # set by init_langfuse(); source of truth for downstream gates
 # rest of the app's bool handling — operators using LANGFUSE_ENABLED=0 or
 # LANGFUSE_TRACING_ENABLED=off must still disable tracing.
 _FALSEY = {"false", "0", "off", "no", "n", "f"}
-_TRUTHY = {"true", "1", "on", "yes", "y", "t"}
 
 
 def is_langfuse_active() -> bool:
@@ -232,21 +231,21 @@ def init_langfuse() -> bool:
             "both required."
         )
 
-    # Resolve enabled flag with 4-way priority (highest → lowest):
-    # 1. .env explicitly falsey → disabled (project opt-out, strongest)
-    # 2. .env explicitly truthy → enabled (project opt-in beats shell leak)
-    # 3. .env has complete creds → enabled (implicit opt-in; a shell-leaked
-    #    LANGFUSE_TRACING_ENABLED=false from another project must not kill
-    #    this project's tracing — same category as the credential leak bug)
-    # 4. shell explicitly falsey → disabled (runtime kill switch — valid
-    #    when shell is the cred source, e.g., container deployments)
-    # 5. default → enabled (matches SDK behavior)
+    # Resolve enabled flag — 3-tier priority:
+    # 1. .env explicitly falsey → disabled (repo-level opt-out, strongest)
+    # 2. shell explicitly falsey (LANGFUSE_ENABLED or LANGFUSE_TRACING_ENABLED)
+    #    → disabled (runtime kill-switch for incident response)
+    # 3. default → enabled (matches SDK behavior)
+    #
+    # Tradeoff: a leaked shell `LANGFUSE_TRACING_ENABLED=false` from another
+    # project COULD silently disable this one. That's the cost of preserving
+    # the runtime kill-switch, which matters more operationally (privacy
+    # incident, debug session) than theoretical leak protection. The primary
+    # leak we guard against — credential leaks routing traces to wrong
+    # project — is still fully mitigated by dotenv-first atomic pair
+    # resolution above.
     if dotenv_enabled_raw in _FALSEY:
         enabled = False
-    elif dotenv_enabled_raw in _TRUTHY:
-        enabled = True
-    elif dotenv_pair:
-        enabled = True
     elif shell_enabled_raw in _FALSEY or shell_tracing_raw in _FALSEY:
         enabled = False
     else:
