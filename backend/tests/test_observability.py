@@ -55,7 +55,13 @@ def _patch_settings(monkeypatch, *, pub="", sec="", host="https://us.cloud.langf
     if host:
         fake_dotenv["LANGFUSE_HOST"] = host
     fake_dotenv["LANGFUSE_ENABLED"] = "true" if enabled else "false"
-    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: fake_dotenv)
+    # Return tuple (keys, file_found). file_found=True whenever any fake keys
+    # are stubbed, matching "a real .env was present" semantics.
+    monkeypatch.setattr(
+        observability,
+        "_load_dotenv_langfuse_keys",
+        lambda: (fake_dotenv, bool(fake_dotenv)),
+    )
 
 
 def test_init_disabled_when_keys_missing(fresh_observability, monkeypatch):
@@ -107,7 +113,8 @@ def test_dotenv_loads_from_cwd_matching_pydantic(fresh_observability, monkeypatc
     monkeypatch.chdir(tmp_path)
 
     # Don't patch the loader — exercise the real path resolution
-    keys = fresh_observability._load_dotenv_langfuse_keys()
+    keys, found = fresh_observability._load_dotenv_langfuse_keys()
+    assert found is True
     assert keys.get("LANGFUSE_PUBLIC_KEY") == "pk-lf-cwd-based"
     assert keys.get("LANGFUSE_SECRET_KEY") == "sk-lf-cwd-based"
 
@@ -123,7 +130,7 @@ def test_shell_env_used_when_dotenv_absent(fresh_observability, monkeypatch):
     _patch_settings(monkeypatch, pub="", sec="", enabled=True)
     # Override _patch_settings' fake dotenv to return empty dict (no .env file)
     from backend.app import observability
-    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: {})
+    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: ({}, False))
 
     active = fresh_observability.init_langfuse()
 
@@ -142,7 +149,7 @@ def test_shell_enabled_false_respected(fresh_observability, monkeypatch):
     monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "false")
     _patch_settings(monkeypatch, pub="", sec="", enabled=True)
     from backend.app import observability
-    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: {})
+    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: ({}, False))
 
     active = fresh_observability.init_langfuse()
 
@@ -163,7 +170,7 @@ def test_falsey_env_forms_all_disable_tracing(fresh_observability, monkeypatch, 
     monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", falsey)
     _patch_settings(monkeypatch, pub="", sec="", enabled=True)
     from backend.app import observability
-    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: {})
+    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: ({}, False))
 
     active = fresh_observability.init_langfuse()
     assert active is False, f"{falsey!r} should disable tracing (pydantic accepts it as bool False)"
@@ -207,6 +214,46 @@ def test_dotenv_complete_pair_wins_over_incomplete_shell(fresh_observability, mo
     assert os.environ["LANGFUSE_SECRET_KEY"] == "sk-lf-dotenv-complete"
 
 
+def test_host_preserved_when_from_different_source(fresh_observability, monkeypatch):
+    """REGRESSION (Codex P2): Custom LANGFUSE_HOST must be preserved even when
+    host comes from a different source than the credentials. Common case: .env
+    holds the keys, shell injects LANGFUSE_HOST=https://eu.cloud.langfuse.com
+    for EU deployment. Must not silently fall back to us.cloud.langfuse.com."""
+    monkeypatch.setenv("LANGFUSE_HOST", "https://eu.cloud.langfuse.com")
+    _patch_settings(
+        monkeypatch,
+        pub="pk-lf-dotenv",
+        sec="sk-lf-dotenv",
+        host="",  # empty host in .env → must use shell host
+        enabled=True,
+    )
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is True
+    assert os.environ["LANGFUSE_HOST"] == "https://eu.cloud.langfuse.com"
+
+
+def test_dotenv_clear_prevents_shell_leak_fallback(fresh_observability, monkeypatch):
+    """REGRESSION (Codex P2): When .env explicitly clears Langfuse keys (e.g.
+    `LANGFUSE_PUBLIC_KEY=` on its own line to opt-out), tracing MUST NOT
+    fall back to a leaked shell key from another project. .env presence claims
+    ownership of Langfuse config for this repo."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-leaked-from-shell")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-leaked-from-shell")
+    # .env file exists and HAS LANGFUSE_* keys but they are blank (explicit clear)
+    from backend.app import observability
+    monkeypatch.setattr(
+        observability,
+        "_load_dotenv_langfuse_keys",
+        lambda: ({"LANGFUSE_PUBLIC_KEY": "", "LANGFUSE_SECRET_KEY": ""}, True),
+    )
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is False, ".env blank must disable, not fall through to shell"
+
+
 def test_is_langfuse_active_mirrors_init_result(fresh_observability, monkeypatch):
     """REGRESSION (Codex P1-1): downstream modules (eval_harness, llm/client)
     gate on is_langfuse_active() instead of settings.langfuse_active, so the
@@ -218,7 +265,7 @@ def test_is_langfuse_active_mirrors_init_result(fresh_observability, monkeypatch
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-container")
     _patch_settings(monkeypatch, pub="", sec="", enabled=True)
     from backend.app import observability
-    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: {})
+    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: ({}, False))
 
     assert fresh_observability.is_langfuse_active() is False  # not yet initialized
     fresh_observability.init_langfuse()
