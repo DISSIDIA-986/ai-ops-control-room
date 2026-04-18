@@ -21,7 +21,13 @@ def fresh_observability(monkeypatch):
 
     Each test gets a fresh module so the _initialized module-global resets.
     """
-    for key in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_HOST", "LANGFUSE_ENABLED"):
+    for key in (
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
+        "LANGFUSE_HOST",
+        "LANGFUSE_ENABLED",
+        "LANGFUSE_TRACING_ENABLED",
+    ):
         monkeypatch.delenv(key, raising=False)
 
     from backend.app import observability
@@ -30,12 +36,26 @@ def fresh_observability(monkeypatch):
 
 
 def _patch_settings(monkeypatch, *, pub="", sec="", host="https://us.cloud.langfuse.com", enabled=True):
-    """Patch the settings singleton that observability imports."""
+    """Patch BOTH the pydantic settings AND the .env-file loader so tests work
+    regardless of which source observability actually consults. Since the bug
+    root cause was shell-env vs .env priority confusion, we test both layers."""
     from backend.app.config import settings
     monkeypatch.setattr(settings, "LANGFUSE_PUBLIC_KEY", pub)
     monkeypatch.setattr(settings, "LANGFUSE_SECRET_KEY", sec)
     monkeypatch.setattr(settings, "LANGFUSE_HOST", host)
     monkeypatch.setattr(settings, "LANGFUSE_ENABLED", enabled)
+
+    # Also override the .env-file reader that init_langfuse actually uses.
+    from backend.app import observability
+    fake_dotenv = {}
+    if pub:
+        fake_dotenv["LANGFUSE_PUBLIC_KEY"] = pub
+    if sec:
+        fake_dotenv["LANGFUSE_SECRET_KEY"] = sec
+    if host:
+        fake_dotenv["LANGFUSE_HOST"] = host
+    fake_dotenv["LANGFUSE_ENABLED"] = "true" if enabled else "false"
+    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: fake_dotenv)
 
 
 def test_init_disabled_when_keys_missing(fresh_observability, monkeypatch):
@@ -67,6 +87,37 @@ def test_init_disabled_clears_inherited_env(fresh_observability, monkeypatch):
     assert "LANGFUSE_PUBLIC_KEY" not in os.environ
     assert "LANGFUSE_SECRET_KEY" not in os.environ
     assert os.environ.get("LANGFUSE_TRACING_ENABLED") == "false"
+
+
+def test_dotenv_wins_over_shell_env(fresh_observability, monkeypatch, caplog):
+    """REGRESSION: shell env var `LANGFUSE_PUBLIC_KEY` from another project
+    must NOT override the project's .env file. Traces would otherwise land in
+    the wrong Langfuse project (this actually happened in production).
+
+    Verifies that os.environ gets .env values, not shell values.
+    """
+    # Shell has the "wrong" project's keys leaked in
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-WRONG-project-from-shell")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-WRONG-project-from-shell")
+    # .env has the "right" project's keys
+    _patch_settings(
+        monkeypatch,
+        pub="pk-lf-RIGHT-project-from-dotenv",
+        sec="sk-lf-RIGHT-project-from-dotenv",
+        enabled=True,
+    )
+
+    with caplog.at_level(logging.WARNING, logger="backend.app.observability"):
+        active = fresh_observability.init_langfuse()
+
+    assert active is True
+    assert os.environ["LANGFUSE_PUBLIC_KEY"] == "pk-lf-RIGHT-project-from-dotenv"
+    assert os.environ["LANGFUSE_SECRET_KEY"] == "sk-lf-RIGHT-project-from-dotenv"
+    # A warning must be logged so the operator notices the conflict
+    assert any(
+        "Shell LANGFUSE_PUBLIC_KEY" in rec.message and "differs from .env" in rec.message
+        for rec in caplog.records
+    ), "expected mismatch warning in logs"
 
 
 def test_init_disabled_when_flag_off(fresh_observability, monkeypatch):
