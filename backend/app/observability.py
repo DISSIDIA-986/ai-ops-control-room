@@ -89,6 +89,7 @@ _active = False  # set by init_langfuse(); source of truth for downstream gates
 # rest of the app's bool handling — operators using LANGFUSE_ENABLED=0 or
 # LANGFUSE_TRACING_ENABLED=off must still disable tracing.
 _FALSEY = {"false", "0", "off", "no", "n", "f"}
+_TRUTHY = {"true", "1", "on", "yes", "y", "t"}
 
 
 def is_langfuse_active() -> bool:
@@ -212,10 +213,11 @@ def init_langfuse() -> bool:
     else:
         pub, sec = "", ""
 
-    # Host resolves independently of which source provided the creds: common
-    # case is .env holds creds while shell injects LANGFUSE_HOST for EU or
-    # self-hosted (or vice versa in containers). Never drop a custom host.
-    host = dotenv_host or shell_host or "https://us.cloud.langfuse.com"
+    # Host: prefer shell over .env. Host is a deployment concern (regional
+    # routing, self-hosted cluster) that operators routinely override via
+    # runtime env, while .env typically holds the developer default from
+    # `.env.example`. .env still wins over the built-in default.
+    host = shell_host or dotenv_host or "https://us.cloud.langfuse.com"
 
     # Warn when a source provides only half the pair — usually a
     # misconfiguration worth surfacing.
@@ -230,16 +232,25 @@ def init_langfuse() -> bool:
             "both required."
         )
 
-    # Resolve enabled flag: any explicit falsey wins (from either source).
-    # Accepts the same forms pydantic-settings does for bool fields — a
-    # privacy-sensitive deployment using LANGFUSE_ENABLED=0 or =off MUST
-    # disable tracing, not silently enable it because we only matched "false".
-    # Missing flag means default-on, matching SDK behavior.
-    enabled = True
+    # Resolve enabled flag with 4-way priority (highest → lowest):
+    # 1. .env explicitly falsey → disabled (project opt-out, strongest)
+    # 2. .env explicitly truthy → enabled (project opt-in beats shell leak)
+    # 3. .env has complete creds → enabled (implicit opt-in; a shell-leaked
+    #    LANGFUSE_TRACING_ENABLED=false from another project must not kill
+    #    this project's tracing — same category as the credential leak bug)
+    # 4. shell explicitly falsey → disabled (runtime kill switch — valid
+    #    when shell is the cred source, e.g., container deployments)
+    # 5. default → enabled (matches SDK behavior)
     if dotenv_enabled_raw in _FALSEY:
         enabled = False
+    elif dotenv_enabled_raw in _TRUTHY:
+        enabled = True
+    elif dotenv_pair:
+        enabled = True
     elif shell_enabled_raw in _FALSEY or shell_tracing_raw in _FALSEY:
         enabled = False
+    else:
+        enabled = True
 
     is_active = enabled and bool(pub and sec)
 
