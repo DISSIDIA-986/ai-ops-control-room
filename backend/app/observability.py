@@ -28,7 +28,25 @@ from backend.app.config import settings
 
 # Resolve project root relative to this file: backend/app/observability.py → repo root.
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-_DOTENV_PATH = _REPO_ROOT / ".env"
+
+
+def _candidate_dotenv_paths() -> list[Path]:
+    """Return candidate .env paths in priority order.
+
+    Must match pydantic-Settings behavior: pydantic resolves `env_file=".env"`
+    relative to the current working directory. `uvicorn app.main:app` run from
+    the repo root finds `<repo>/.env`; run from `backend/` finds `backend/.env`.
+    We try CWD first (what pydantic sees), then repo root as fallback so both
+    documented dev flows work without divergence between `init_langfuse()` and
+    `Settings`.
+    """
+    paths: list[Path] = []
+    cwd_env = Path.cwd() / ".env"
+    paths.append(cwd_env)
+    repo_env = _REPO_ROOT / ".env"
+    if repo_env != cwd_env:
+        paths.append(repo_env)
+    return paths
 
 
 def _load_dotenv_langfuse_keys() -> dict[str, str]:
@@ -36,21 +54,23 @@ def _load_dotenv_langfuse_keys() -> dict[str, str]:
 
     Critical for multi-project Langfuse setups: pydantic-settings default
     priority is shell env > .env file, so a stray `export LANGFUSE_PUBLIC_KEY`
-    from another project (sourcing a sibling repo's .env into the shell)
-    silently overrides this project's credentials, and traces end up in the
-    wrong project. This function reads the .env file directly and returns
-    only the LANGFUSE_* values so we can use them as the source of truth.
+    from another project silently overrides this project's credentials and
+    traces end up in the wrong place. This function reads .env directly and
+    returns only the LANGFUSE_* values so we can use them as source of truth.
 
-    Returns empty dict if .env doesn't exist or python-dotenv is unavailable.
+    Returns empty dict if no .env is found or python-dotenv is unavailable.
     """
-    if not _DOTENV_PATH.exists():
-        return {}
     try:
         from dotenv import dotenv_values
     except ImportError:
         return {}
-    vals = dotenv_values(_DOTENV_PATH)
-    return {k: v for k, v in vals.items() if k and k.startswith("LANGFUSE_") and v}
+    for path in _candidate_dotenv_paths():
+        if path.exists():
+            vals = dotenv_values(path)
+            keys = {k: v for k, v in vals.items() if k and k.startswith("LANGFUSE_") and v}
+            if keys:
+                return keys
+    return {}
 
 logger = logging.getLogger(__name__)
 

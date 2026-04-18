@@ -92,6 +92,26 @@ def test_dotenv_explicit_disable_scrubs_shell_creds(fresh_observability, monkeyp
     assert os.environ.get("LANGFUSE_TRACING_ENABLED") == "false"
 
 
+def test_dotenv_loads_from_cwd_matching_pydantic(fresh_observability, monkeypatch, tmp_path):
+    """REGRESSION (Codex P1): pydantic Settings resolves `env_file=".env"` relative
+    to CWD. `_load_dotenv_langfuse_keys` MUST consult the same file, otherwise
+    `init_langfuse()` and `Settings` can disagree when run from different dirs
+    (e.g., `cd backend && uvicorn ...`), causing eval_harness to fall back to
+    the plain OpenAI SDK while tracing appears enabled."""
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "LANGFUSE_PUBLIC_KEY=pk-lf-cwd-based\n"
+        "LANGFUSE_SECRET_KEY=sk-lf-cwd-based\n"
+        "LANGFUSE_HOST=https://us.cloud.langfuse.com\n"
+    )
+    monkeypatch.chdir(tmp_path)
+
+    # Don't patch the loader — exercise the real path resolution
+    keys = fresh_observability._load_dotenv_langfuse_keys()
+    assert keys.get("LANGFUSE_PUBLIC_KEY") == "pk-lf-cwd-based"
+    assert keys.get("LANGFUSE_SECRET_KEY") == "sk-lf-cwd-based"
+
+
 def test_shell_env_used_when_dotenv_absent(fresh_observability, monkeypatch):
     """REGRESSION (Codex P1): Deployments without a .env file — Docker, K8s, CI
     pipelines — supply Langfuse credentials via process env. Those deployments
