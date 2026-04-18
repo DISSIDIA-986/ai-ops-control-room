@@ -313,13 +313,20 @@ export function Incidents() {
               <CardHeader>
                 <div className='flex items-center justify-between'>
                   <CardTitle>LLM Summary</CardTitle>
-                  <Button
-                    variant='outline'
-                    onClick={() => handleGenerate(displayedIncident.id)}
-                    disabled={generateSummary.isPending}
-                  >
-                    {generateSummary.isPending ? 'Generating...' : 'Generate Summary'}
-                  </Button>
+                  {!displayedIncident.human_approved && (
+                    <button
+                      type='button'
+                      className='inline-flex items-center justify-center rounded-md border bg-background px-4 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50'
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        handleGenerate(displayedIncident.id)
+                      }}
+                      disabled={generateSummary.isPending}
+                    >
+                      {generateSummary.isPending ? 'Generating...' : 'Generate Summary'}
+                    </button>
+                  )}
                 </div>
               </CardHeader>
               <CardContent>
