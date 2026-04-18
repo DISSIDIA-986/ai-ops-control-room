@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" width="1200" height="850">
+  <style>
+    text { font-family: 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  </style>
+  <defs>
+    <marker id="a-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/>
+    </marker>
+    <marker id="a-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#ea580c"/>
+    </marker>
+    <marker id="a-green" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#16a34a"/>
+    </marker>
+    <marker id="a-purple" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#9333ea"/>
+    </marker>
+    <marker id="a-red" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#dc2626"/>
+    </marker>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="850" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="600" y="38" text-anchor="middle" fill="#111827" font-size="20" font-weight="700">AI Ops Control Room — Product Architecture</text>
+  <text x="600" y="58" text-anchor="middle" fill="#6b7280" font-size="12">Monitor → Detect → Triage → Maintain → Prove</text>
+
+  <!-- Users -->
+  <circle cx="200" cy="92" r="14" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="200" y="97" text-anchor="middle" fill="#2563eb" font-size="14">A</text>
+  <text x="200" y="122" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Admin</text>
+  <text x="200" y="135" text-anchor="middle" fill="#6b7280" font-size="10">Full access</text>
+  <circle cx="600" cy="92" r="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="600" y="97" text-anchor="middle" fill="#16a34a" font-size="14">M</text>
+  <text x="600" y="122" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Maintainer</text>
+  <text x="600" y="135" text-anchor="middle" fill="#6b7280" font-size="10">Operate + Triage</text>
+  <circle cx="1000" cy="92" r="14" fill="#faf5ff" stroke="#9333ea" stroke-width="1.5"/>
+  <text x="1000" y="97" text-anchor="middle" fill="#9333ea" font-size="14">V</text>
+  <text x="1000" y="122" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Viewer</text>
+  <text x="1000" y="135" text-anchor="middle" fill="#6b7280" font-size="10">Read-only</text>
+  <!-- M1: Service Registry -->
+  <rect x="40" y="160" width="240" height="200" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="40" y="160" width="240" height="36" rx="12" fill="#2563eb" stroke="none"/>
+  <rect x="40" y="184" width="240" height="12" fill="#2563eb" stroke="none"/>
+  <text x="160" y="184" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Service Registry</text>
+  <text x="60" y="218" fill="#111827" font-size="12" font-weight="600">Register AI Services</text>
+  <text x="60" y="238" fill="#6b7280" font-size="11">• Name, Owner, Model</text>
+  <text x="60" y="255" fill="#6b7280" font-size="11">• Environment (dev/prod)</text>
+  <text x="60" y="272" fill="#6b7280" font-size="11">• Sensitivity Level</text>
+  <text x="60" y="289" fill="#6b7280" font-size="11">• Connection Test</text>
+  <text x="60" y="306" fill="#6b7280" font-size="11">• Soft-delete Pattern</text>
+  <rect x="52" y="322" width="72" height="22" rx="4" fill="#dbeafe" stroke="none"/>
+  <text x="88" y="337" text-anchor="middle" fill="#1e40af" font-size="10" font-weight="600">CRUD</text>
+  <rect x="132" y="322" width="72" height="22" rx="4" fill="#dcfce7" stroke="none"/>
+  <text x="168" y="337" text-anchor="middle" fill="#15803d" font-size="10" font-weight="600">RBAC</text>
+  <!-- M2: Monitoring -->
+  <rect x="320" y="160" width="280" height="200" rx="12" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="320" y="160" width="280" height="36" rx="12" fill="#16a34a" stroke="none"/>
+  <rect x="320" y="184" width="280" height="12" fill="#16a34a" stroke="none"/>
+  <text x="460" y="184" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Monitoring Dashboard</text>
+  <text x="340" y="218" fill="#111827" font-size="12" font-weight="600">Real-time KPI Tracking</text>
+  <text x="340" y="238" fill="#6b7280" font-size="11">• Latency / Error Rate</text>
+  <text x="340" y="255" fill="#6b7280" font-size="11">• Quality / Containment</text>
+  <text x="340" y="272" fill="#6b7280" font-size="11">• Drift Detection (thr: 0.7)</text>
+  <text x="340" y="289" fill="#6b7280" font-size="11">• Auto-refresh every 30s</text>
+  <text x="340" y="306" fill="#6b7280" font-size="11">• Recharts Visualization</text>
+  <rect x="332" y="322" width="80" height="22" rx="4" fill="#dcfce7" stroke="none"/>
+  <text x="372" y="337" text-anchor="middle" fill="#15803d" font-size="10" font-weight="600">4 KPIs</text>
+  <rect x="420" y="322" width="80" height="22" rx="4" fill="#fef9c3" stroke="none"/>
+  <text x="460" y="337" text-anchor="middle" fill="#a16207" font-size="10" font-weight="600">DRIFT</text>
+  <!-- M3: Evaluation -->
+  <rect x="640" y="160" width="260" height="200" rx="12" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="640" y="160" width="260" height="36" rx="12" fill="#7c3aed" stroke="none"/>
+  <rect x="640" y="184" width="260" height="12" fill="#7c3aed" stroke="none"/>
+  <text x="770" y="184" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Evaluation Pipeline</text>
+  <text x="660" y="218" fill="#111827" font-size="12" font-weight="600">LLM Quality Assessment</text>
+  <text x="660" y="238" fill="#6b7280" font-size="11">• 23 Golden QA + 13 Policy</text>
+  <text x="660" y="255" fill="#6b7280" font-size="11">• Full (36q) / Quick (7q)</text>
+  <text x="660" y="272" fill="#6b7280" font-size="11">• PII Detection (regex)</text>
+  <text x="660" y="289" fill="#6b7280" font-size="11">• Retry + Error Guard</text>
+  <text x="660" y="306" fill="#6b7280" font-size="11">• Judge LLM (DeepSeek)</text>
+  <rect x="652" y="322" width="80" height="22" rx="4" fill="#ede9fe" stroke="none"/>
+  <text x="692" y="337" text-anchor="middle" fill="#6d28d9" font-size="10" font-weight="600">SCORING</text>
+  <rect x="740" y="322" width="80" height="22" rx="4" fill="#fce7f3" stroke="none"/>
+  <text x="780" y="337" text-anchor="middle" fill="#be185d" font-size="10" font-weight="600">JUDGE</text>
+  <!-- M4: Incident Triage -->
+  <rect x="940" y="160" width="220" height="200" rx="12" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="940" y="160" width="220" height="36" rx="12" fill="#ea580c" stroke="none"/>
+  <rect x="940" y="184" width="220" height="12" fill="#ea580c" stroke="none"/>
+  <text x="1050" y="184" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Incident Triage</text>
+  <text x="960" y="218" fill="#111827" font-size="12" font-weight="600">AI-Assisted Resolution</text>
+  <text x="960" y="238" fill="#6b7280" font-size="11">• 7-item Checklist</text>
+  <text x="960" y="255" fill="#6b7280" font-size="11">• LLM Summary Draft</text>
+  <text x="960" y="272" fill="#6b7280" font-size="11">• Human Approval Gate</text>
+  <text x="960" y="289" fill="#6b7280" font-size="11">• Maintenance Plan</text>
+  <text x="960" y="306" fill="#6b7280" font-size="11">• Timeline Tracking</text>
+  <rect x="952" y="322" width="90" height="22" rx="4" fill="#fed7aa" stroke="none"/>
+  <text x="997" y="337" text-anchor="middle" fill="#c2410c" font-size="10" font-weight="600">HUMAN-IN-LOOP</text>
+  <!-- Workflow arrows -->
+  <path d="M280,260 L320,260" stroke="#2563eb" stroke-width="2" fill="none" marker-end="url(#a-blue)"/>
+  <rect x="282" y="248" width="52" height="14" fill="#ffffff" opacity="0.95" rx="2"/>
+  <text x="308" y="258" text-anchor="middle" fill="#6b7280" font-size="9">register</text>
+  <path d="M600,260 L640,260" stroke="#16a34a" stroke-width="2" fill="none" marker-end="url(#a-green)"/>
+  <rect x="602" y="248" width="46" height="14" fill="#ffffff" opacity="0.95" rx="2"/>
+  <text x="625" y="258" text-anchor="middle" fill="#6b7280" font-size="9">trigger</text>
+  <path d="M900,260 L940,260" stroke="#9333ea" stroke-width="2" fill="none" marker-end="url(#a-purple)"/>
+  <rect x="898" y="248" width="54" height="14" fill="#ffffff" opacity="0.95" rx="2"/>
+  <text x="925" y="258" text-anchor="middle" fill="#6b7280" font-size="9">escalate</text>
+  <!-- Governance & Compliance -->
+  <rect x="40" y="400" width="1120" height="150" rx="12" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="40" y="400" width="1120" height="36" rx="12" fill="#dc2626" stroke="none"/>
+  <rect x="40" y="424" width="1120" height="12" fill="#dc2626" stroke="none"/>
+  <text x="600" y="424" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Governance, Compliance &amp; Audit Trail</text>
+  <rect x="60" y="450" width="200" height="80" rx="8" fill="#ffffff" stroke="#fecaca" stroke-width="1" filter="url(#sh)"/>
+  <text x="160" y="476" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Audit Log</text>
+  <text x="160" y="494" text-anchor="middle" fill="#6b7280" font-size="11">Auto-capture all</text>
+  <text x="160" y="510" text-anchor="middle" fill="#6b7280" font-size="11">mutations + IP + user</text>
+  <rect x="290" y="450" width="200" height="80" rx="8" fill="#ffffff" stroke="#fecaca" stroke-width="1" filter="url(#sh)"/>
+  <text x="390" y="476" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Role-Based Access</text>
+  <text x="390" y="494" text-anchor="middle" fill="#6b7280" font-size="11">Admin / Maintainer</text>
+  <text x="390" y="510" text-anchor="middle" fill="#6b7280" font-size="11">/ Viewer (3 roles)</text>
+  <rect x="520" y="450" width="200" height="80" rx="8" fill="#ffffff" stroke="#fecaca" stroke-width="1" filter="url(#sh)"/>
+  <text x="620" y="476" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Compliance Export</text>
+  <text x="620" y="494" text-anchor="middle" fill="#6b7280" font-size="11">JSON report: evals,</text>
+  <text x="620" y="510" text-anchor="middle" fill="#6b7280" font-size="11">incidents, maintenance</text>
+  <rect x="750" y="450" width="200" height="80" rx="8" fill="#ffffff" stroke="#fecaca" stroke-width="1" filter="url(#sh)"/>
+  <text x="850" y="476" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Human-in-the-Loop</text>
+  <text x="850" y="494" text-anchor="middle" fill="#6b7280" font-size="11">LLM outputs require</text>
+  <text x="850" y="510" text-anchor="middle" fill="#6b7280" font-size="11">human approval</text>
+  <rect x="980" y="450" width="160" height="80" rx="8" fill="#ffffff" stroke="#fecaca" stroke-width="1" filter="url(#sh)"/>
+  <text x="1060" y="476" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Data Policy</text>
+  <text x="1060" y="494" text-anchor="middle" fill="#6b7280" font-size="11">Storage, Lifecycle,</text>
+  <text x="1060" y="510" text-anchor="middle" fill="#6b7280" font-size="11">Security measures</text>
+  <!-- AI / LLM Layer -->
+  <rect x="40" y="585" width="1120" height="120" rx="12" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="40" y="585" width="1120" height="36" rx="12" fill="#7c3aed" stroke="none"/>
+  <rect x="40" y="609" width="1120" height="12" fill="#7c3aed" stroke="none"/>
+  <text x="600" y="609" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">AI / LLM Intelligence Layer</text>
+  <rect x="80" y="635" width="200" height="55" rx="10" fill="#ffffff" stroke="#9333ea" stroke-width="2" filter="url(#sh)"/>
+  <text x="180" y="660" text-anchor="middle" fill="#7c3aed" font-size="12" font-weight="700">Ollama (qwen3.5:4b)</text>
+  <text x="180" y="678" text-anchor="middle" fill="#6b7280" font-size="10">Chat + Summary Generation</text>
+  <rect x="320" y="635" width="200" height="55" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="2" filter="url(#sh)"/>
+  <text x="420" y="660" text-anchor="middle" fill="#ea580c" font-size="12" font-weight="700">DeepSeek (Judge)</text>
+  <text x="420" y="678" text-anchor="middle" fill="#6b7280" font-size="10">Semantic Scoring</text>
+  <rect x="560" y="635" width="180" height="55" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2" filter="url(#sh)"/>
+  <text x="650" y="660" text-anchor="middle" fill="#16a34a" font-size="12" font-weight="700">Golden QA Dataset</text>
+  <text x="650" y="678" text-anchor="middle" fill="#6b7280" font-size="10">23 factual + 13 policy</text>
+  <rect x="780" y="635" width="160" height="55" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="2" filter="url(#sh)"/>
+  <text x="860" y="660" text-anchor="middle" fill="#dc2626" font-size="12" font-weight="700">PII Detection</text>
+  <text x="860" y="678" text-anchor="middle" fill="#6b7280" font-size="10">Phone, Email, SSN, CC</text>
+  <rect x="980" y="635" width="160" height="55" rx="10" fill="#ffffff" stroke="#9333ea" stroke-width="2" filter="url(#sh)"/>
+  <text x="1060" y="660" text-anchor="middle" fill="#9333ea" font-size="12" font-weight="700">Scoring Engine</text>
+  <text x="1060" y="678" text-anchor="middle" fill="#6b7280" font-size="10">semantic / overlap</text>
+  <!-- Data Layer -->
+  <rect x="40" y="740" width="1120" height="70" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="6,3"/>
+  <text x="60" y="760" fill="#94a3b8" font-size="11" font-weight="600">DATA LAYER</text>
+  <rect x="100" y="770" width="130" height="28" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="165" y="789" text-anchor="middle" fill="#111827" font-size="11" font-weight="600">Users</text>
+  <rect x="260" y="770" width="130" height="28" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="325" y="789" text-anchor="middle" fill="#111827" font-size="11" font-weight="600">Services</text>
+  <rect x="420" y="770" width="130" height="28" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="485" y="789" text-anchor="middle" fill="#111827" font-size="11" font-weight="600">Metrics</text>
+  <rect x="580" y="770" width="130" height="28" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="645" y="789" text-anchor="middle" fill="#111827" font-size="11" font-weight="600">EvalRuns</text>
+  <rect x="740" y="770" width="130" height="28" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="805" y="789" text-anchor="middle" fill="#111827" font-size="11" font-weight="600">Incidents</text>
+  <rect x="900" y="770" width="130" height="28" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="965" y="789" text-anchor="middle" fill="#111827" font-size="11" font-weight="600">AuditLog</text>
+  <!-- Modules → Governance -->
+  <path d="M160,360 L160,400" stroke="#dc2626" stroke-width="1.2" fill="none" marker-end="url(#a-red)" stroke-dasharray="4,2"/>
+  <path d="M460,360 L460,400" stroke="#dc2626" stroke-width="1.2" fill="none" marker-end="url(#a-red)" stroke-dasharray="4,2"/>
+  <path d="M770,360 L770,400" stroke="#dc2626" stroke-width="1.2" fill="none" marker-end="url(#a-red)" stroke-dasharray="4,2"/>
+  <path d="M1050,360 L1050,400" stroke="#dc2626" stroke-width="1.2" fill="none" marker-end="url(#a-red)" stroke-dasharray="4,2"/>
+  <path d="M770,360 L770,380 L770,550 L770,585" stroke="#9333ea" stroke-width="1.5" fill="none" marker-end="url(#a-purple)"/>
+  <path d="M1050,360 L1110,360 L1110,550 L180,550 L180,585" stroke="#9333ea" stroke-width="1.2" fill="none" marker-end="url(#a-purple)" opacity="0.6"/>
+  <path d="M200,140 L200,160" stroke="#2563eb" stroke-width="1.5" fill="none" marker-end="url(#a-blue)"/>
+  <path d="M200,140 L390,160" stroke="#2563eb" stroke-width="1" fill="none" marker-end="url(#a-blue)" opacity="0.4"/>
+  <path d="M200,140 L770,160" stroke="#2563eb" stroke-width="1" fill="none" marker-end="url(#a-blue)" opacity="0.3"/>
+  <path d="M200,140 L1050,160" stroke="#2563eb" stroke-width="1" fill="none" marker-end="url(#a-blue)" opacity="0.3"/>
+  <path d="M600,140 L460,160" stroke="#16a34a" stroke-width="1.5" fill="none" marker-end="url(#a-green)"/>
+  <path d="M600,140 L770,160" stroke="#16a34a" stroke-width="1" fill="none" marker-end="url(#a-green)" opacity="0.5"/>
+  <path d="M600,140 L1050,160" stroke="#16a34a" stroke-width="1" fill="none" marker-end="url(#a-green)" opacity="0.5"/>
+  <path d="M1000,140 L460,160" stroke="#9333ea" stroke-width="1" fill="none" marker-end="url(#a-purple)" opacity="0.5"/>
+  <!-- Legend -->
+  <rect x="40" y="822" width="520" height="22" rx="4" fill="#f9fafb" stroke="#e5e7eb" stroke-width="0.5"/>
+  <line x1="50" y1="833" x2="75" y2="833" stroke="#2563eb" stroke-width="2" marker-end="url(#a-blue)"/>
+  <text x="82" y="837" fill="#6b7280" font-size="10">User flow</text>
+  <line x1="135" y1="833" x2="160" y2="833" stroke="#16a34a" stroke-width="2" marker-end="url(#a-green)"/>
+  <text x="167" y="837" fill="#6b7280" font-size="10">Data trigger</text>
+  <line x1="230" y1="833" x2="255" y2="833" stroke="#9333ea" stroke-width="2" marker-end="url(#a-purple)"/>
+  <text x="262" y="837" fill="#6b7280" font-size="10">LLM call</text>
+  <line x1="310" y1="833" x2="335" y2="833" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#a-red)"/>
+  <text x="342" y="837" fill="#6b7280" font-size="10">Audit trail</text>
+  <line x1="400" y1="833" x2="425" y2="833" stroke="#ea580c" stroke-width="2" marker-end="url(#a-orange)"/>
+  <text x="432" y="837" fill="#6b7280" font-size="10">Escalation</text>
+</svg>

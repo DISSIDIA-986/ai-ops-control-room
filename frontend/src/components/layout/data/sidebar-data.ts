@@ -1,4 +1,5 @@
 import {
+  Compass,
   LayoutDashboard,
   Server,
   AlertTriangle,
@@ -25,8 +26,13 @@ export const sidebarData: SidebarData = {
       title: 'Modules',
       items: [
         {
-          title: 'Dashboard',
+          title: 'Overview',
           url: '/',
+          icon: Compass,
+        },
+        {
+          title: 'Monitoring',
+          url: '/monitoring',
           icon: LayoutDashboard,
         },
         {

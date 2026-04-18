@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <style>
+    text { font-family: 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  </style>
+  <defs>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#16a34a"/>
+    </marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#9333ea"/>
+    </marker>
+    <marker id="arrow-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#ea580c"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="800" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="600" y="40" text-anchor="middle" fill="#111827" font-size="20" font-weight="700">AI Ops Control Room — System Architecture</text>
+  <text x="600" y="60" text-anchor="middle" fill="#6b7280" font-size="12">React 19 + FastAPI + SQLite + Ollama (qwen3.5:4b)</text>
+
+  <!-- Layer 1: Client -->
+  <rect x="40" y="80" width="1120" height="110" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="6,3"/>
+  <text x="60" y="100" fill="#94a3b8" font-size="11" font-weight="600">CLIENT LAYER</text>
+  <rect x="80" y="110" width="200" height="60" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#shadow)"/>
+  <rect x="80" y="110" width="200" height="20" rx="6" fill="#f1f5f9" stroke="none"/>
+  <rect x="80" y="124" width="200" height="6" fill="#f1f5f9"/>
+  <circle cx="94" cy="120" r="4" fill="#ef4444" opacity="0.7"/>
+  <circle cx="106" cy="120" r="4" fill="#f59e0b" opacity="0.7"/>
+  <circle cx="118" cy="120" r="4" fill="#10b981" opacity="0.7"/>
+  <text x="180" y="152" text-anchor="middle" fill="#111827" font-size="13" font-weight="600">Browser</text>
+  <rect x="340" y="110" width="180" height="60" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="430" y="136" text-anchor="middle" fill="#1e40af" font-size="11">⚛</text>
+  <text x="430" y="152" text-anchor="middle" fill="#111827" font-size="13" font-weight="600">React 19 + Vite</text>
+  <rect x="580" y="110" width="160" height="60" rx="8" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="660" y="136" text-anchor="middle" fill="#7c3aed" font-size="11">TanStack Query</text>
+  <text x="660" y="152" text-anchor="middle" fill="#111827" font-size="13" font-weight="600">Zustand Store</text>
+  <rect x="800" y="110" width="160" height="60" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="880" y="136" text-anchor="middle" fill="#16a34a" font-size="11">shadcn/ui</text>
+  <text x="880" y="152" text-anchor="middle" fill="#111827" font-size="13" font-weight="600">Tailwind v4</text>
+  <rect x="1020" y="110" width="120" height="60" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="1080" y="140" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">TanStack</text>
+  <text x="1080" y="155" text-anchor="middle" fill="#ea580c" font-size="11">Router</text>
+  <!-- Layer 2: API Gateway -->
+  <rect x="40" y="210" width="1120" height="100" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="6,3"/>
+  <text x="60" y="230" fill="#94a3b8" font-size="11" font-weight="600">API GATEWAY</text>
+  <rect x="200" y="240" width="220" height="55" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="2" filter="url(#shadow)"/>
+  <text x="310" y="262" text-anchor="middle" fill="#2563eb" font-size="11">🚀</text>
+  <text x="310" y="278" text-anchor="middle" fill="#111827" font-size="14" font-weight="600">FastAPI :8741</text>
+  <rect x="480" y="240" width="140" height="55" rx="8" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="550" y="262" text-anchor="middle" fill="#dc2626" font-size="11">🔐</text>
+  <text x="550" y="278" text-anchor="middle" fill="#111827" font-size="13" font-weight="600">JWT + RBAC</text>
+  <rect x="680" y="240" width="120" height="55" rx="8" fill="#f0fdfa" stroke="#ccfbf1" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="740" y="268" text-anchor="middle" fill="#111827" font-size="13" font-weight="600">CORS</text>
+  <rect x="860" y="240" width="160" height="55" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="940" y="262" text-anchor="middle" fill="#ea580c" font-size="11">📋</text>
+  <text x="940" y="278" text-anchor="middle" fill="#111827" font-size="13" font-weight="600">Audit Middleware</text>
+  <!-- Layer 3: Application Services -->
+  <rect x="40" y="330" width="1120" height="140" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="6,3"/>
+  <text x="60" y="350" fill="#94a3b8" font-size="11" font-weight="600">APPLICATION SERVICES (Routers)</text>
+  <rect x="60" y="365" width="150" height="90" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="135" y="390" text-anchor="middle" fill="#2563eb" font-size="11">📦</text>
+  <text x="135" y="405" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Service</text>
+  <text x="135" y="420" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Registry</text>
+  <text x="135" y="440" text-anchor="middle" fill="#6b7280" font-size="10">CRUD + Test</text>
+  <rect x="230" y="365" width="150" height="90" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="305" y="390" text-anchor="middle" fill="#16a34a" font-size="11">📊</text>
+  <text x="305" y="405" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Metrics</text>
+  <text x="305" y="420" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Monitor</text>
+  <text x="305" y="440" text-anchor="middle" fill="#6b7280" font-size="10">Time-series KPI</text>
+  <rect x="400" y="365" width="180" height="90" rx="8" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="490" y="390" text-anchor="middle" fill="#7c3aed" font-size="11">🧪</text>
+  <text x="490" y="405" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Evaluation</text>
+  <text x="490" y="420" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Pipeline</text>
+  <text x="490" y="440" text-anchor="middle" fill="#6b7280" font-size="10">Full / Quick / Drift</text>
+  <rect x="600" y="365" width="170" height="90" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="685" y="390" text-anchor="middle" fill="#ea580c" font-size="11">🚨</text>
+  <text x="685" y="405" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Incident</text>
+  <text x="685" y="420" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Triage</text>
+  <text x="685" y="440" text-anchor="middle" fill="#6b7280" font-size="10">Checklist + LLM</text>
+  <rect x="790" y="365" width="170" height="90" rx="8" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="875" y="390" text-anchor="middle" fill="#dc2626" font-size="11">🛡</text>
+  <text x="875" y="405" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Governance</text>
+  <text x="875" y="420" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">&amp; Compliance</text>
+  <text x="875" y="440" text-anchor="middle" fill="#6b7280" font-size="10">Audit + Export</text>
+  <rect x="980" y="365" width="160" height="90" rx="8" fill="#f0fdfa" stroke="#ccfbf1" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="1060" y="390" text-anchor="middle" fill="#0d9488" font-size="11">⏰</text>
+  <text x="1060" y="405" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Background</text>
+  <text x="1060" y="420" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Jobs</text>
+  <text x="1060" y="440" text-anchor="middle" fill="#6b7280" font-size="10">APScheduler</text>
+  <!-- Layer 4: Data &amp; LLM -->
+  <rect x="40" y="490" width="1120" height="140" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="6,3"/>
+  <text x="60" y="510" fill="#94a3b8" font-size="11" font-weight="600">DATA &amp; LLM LAYER</text>
+  <ellipse cx="180" cy="535" rx="60" ry="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <rect x="120" y="535" width="120" height="55" fill="#eff6ff" stroke="none"/>
+  <line x1="120" y1="535" x2="120" y2="590" stroke="#2563eb" stroke-width="1.5"/>
+  <line x1="240" y1="535" x2="240" y2="590" stroke="#2563eb" stroke-width="1.5"/>
+  <ellipse cx="180" cy="590" rx="60" ry="15" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="180" y="568" text-anchor="middle" fill="#1e40af" font-size="13" font-weight="600">SQLite</text>
+  <text x="180" y="618" text-anchor="middle" fill="#6b7280" font-size="10">app.db (SQLModel)</text>
+  <rect x="310" y="530" width="140" height="70" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#shadow)"/>
+  <path d="M340,542 L340,558 L330,558" fill="none" stroke="#6b7280" stroke-width="1"/>
+  <rect x="330" y="542" width="15" height="16" fill="#f1f5f9" stroke="#d1d5db" stroke-width="0.5"/>
+  <text x="380" y="562" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Golden QA</text>
+  <text x="380" y="578" text-anchor="middle" fill="#6b7280" font-size="10">23 questions</text>
+  <text x="380" y="592" text-anchor="middle" fill="#6b7280" font-size="10">+ 13 policy</text>
+  <rect x="520" y="525" width="220" height="80" rx="10" fill="#faf5ff" stroke="#9333ea" stroke-width="2.5" filter="url(#shadow)"/>
+  <rect x="523" y="528" width="214" height="74" rx="8" fill="none" stroke="#c084fc" stroke-width="0.8" opacity="0.5"/>
+  <text x="630" y="555" text-anchor="middle" fill="#7c3aed" font-size="13">⚡</text>
+  <text x="630" y="572" text-anchor="middle" fill="#111827" font-size="14" font-weight="700">Ollama</text>
+  <text x="630" y="590" text-anchor="middle" fill="#6b7280" font-size="11">qwen3.5:4b · :11434</text>
+  <rect x="810" y="525" width="180" height="80" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="813" y="528" width="174" height="74" rx="8" fill="none" stroke="#fdba74" stroke-width="0.8" opacity="0.5"/>
+  <text x="900" y="555" text-anchor="middle" fill="#ea580c" font-size="13">🧠</text>
+  <text x="900" y="572" text-anchor="middle" fill="#111827" font-size="14" font-weight="700">DeepSeek</text>
+  <text x="900" y="590" text-anchor="middle" fill="#6b7280" font-size="11">Judge LLM (optional)</text>
+  <!-- Layer 5: Infrastructure -->
+  <rect x="40" y="650" width="1120" height="70" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="6,3"/>
+  <text x="60" y="670" fill="#94a3b8" font-size="11" font-weight="600">INFRASTRUCTURE</text>
+  <rect x="100" y="677" width="180" height="35" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="190" y="700" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">Cloudflare Tunnel</text>
+  <rect x="330" y="677" width="200" height="35" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="430" y="700" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">aiops.dissidia.me</text>
+  <rect x="580" y="677" width="160" height="35" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="660" y="700" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">launchd Agent</text>
+  <rect x="790" y="677" width="140" height="35" rx="6" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="860" y="700" text-anchor="middle" fill="#111827" font-size="12" font-weight="600">macOS (ARM64)</text>
+  <!-- Arrows: Client → API -->
+  <path d="M310,170 L310,240" stroke="#2563eb" stroke-width="1.5" fill="none" marker-end="url(#arrow-blue)"/>
+  <rect x="280" y="196" width="60" height="16" fill="#ffffff" opacity="0.95" rx="3"/>
+  <text x="310" y="208" text-anchor="middle" fill="#6b7280" font-size="10">HTTP</text>
+  <path d="M310,295 L310,365" stroke="#2563eb" stroke-width="1.5" fill="none" marker-end="url(#arrow-blue)"/>
+  <path d="M310,295 L490,365" stroke="#2563eb" stroke-width="1.2" fill="none" marker-end="url(#arrow-blue)" opacity="0.5"/>
+  <path d="M310,295 L685,365" stroke="#2563eb" stroke-width="1.2" fill="none" marker-end="url(#arrow-blue)" opacity="0.5"/>
+  <path d="M310,295 L875,365" stroke="#2563eb" stroke-width="1.2" fill="none" marker-end="url(#arrow-blue)" opacity="0.5"/>
+  <path d="M135,455 L180,530" stroke="#16a34a" stroke-width="1.5" fill="none" marker-end="url(#arrow-green)"/>
+  <path d="M305,455 L185,530" stroke="#16a34a" stroke-width="1.2" fill="none" marker-end="url(#arrow-green)" opacity="0.5"/>
+  <path d="M490,455 L195,530" stroke="#16a34a" stroke-width="1.2" fill="none" marker-end="url(#arrow-green)" opacity="0.5"/>
+  <path d="M685,455 L200,530" stroke="#16a34a" stroke-width="1.2" fill="none" marker-end="url(#arrow-green)" opacity="0.5"/>
+  <path d="M875,455 L210,530" stroke="#16a34a" stroke-width="1.2" fill="none" marker-end="url(#arrow-green)" opacity="0.5"/>
+  <path d="M490,455 L490,490 L630,490 L630,525" stroke="#9333ea" stroke-width="2" fill="none" marker-end="url(#arrow-purple)"/>
+  <rect x="520" y="481" width="60" height="16" fill="#ffffff" opacity="0.95" rx="3"/>
+  <text x="550" y="493" text-anchor="middle" fill="#6b7280" font-size="10">chat()</text>
+  <path d="M530,455 L530,490 L900,490 L900,525" stroke="#ea580c" stroke-width="1.5" fill="none" marker-end="url(#arrow-orange)" stroke-dasharray="5,3"/>
+  <rect x="700" y="481" width="60" height="16" fill="#ffffff" opacity="0.95" rx="3"/>
+  <text x="730" y="493" text-anchor="middle" fill="#6b7280" font-size="10">judge()</text>
+  <path d="M685,455 L685,490 L640,490 L640,525" stroke="#9333ea" stroke-width="1.5" fill="none" marker-end="url(#arrow-purple)"/>
+  <rect x="635" y="481" width="65" height="16" fill="#ffffff" opacity="0.95" rx="3"/>
+  <text x="668" y="493" text-anchor="middle" fill="#6b7280" font-size="10">summary</text>
+  <path d="M460,455 L380,530" stroke="#16a34a" stroke-width="1.2" fill="none" marker-end="url(#arrow-green)"/>
+  <rect x="390" y="481" width="60" height="16" fill="#ffffff" opacity="0.95" rx="3"/>
+  <text x="420" y="493" text-anchor="middle" fill="#6b7280" font-size="10">load()</text>
+  <path d="M1060,455 L1060,490 L500,490 L500,455" stroke="#0d9488" stroke-width="1.5" fill="none" marker-end="url(#arrow-green)" stroke-dasharray="5,3"/>
+  <rect x="740" y="481" width="80" height="16" fill="#ffffff" opacity="0.95" rx="3"/>
+  <text x="780" y="493" text-anchor="middle" fill="#6b7280" font-size="10">scheduled</text>
+  <!-- Legend -->
+  <rect x="40" y="740" width="400" height="50" rx="8" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1"/>
+  <line x1="55" y1="765" x2="85" y2="765" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="92" y="769" fill="#6b7280" font-size="11">HTTP/Request</text>
+  <line x1="170" y1="765" x2="200" y2="765" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="207" y="769" fill="#6b7280" font-size="11">Data Read/Write</text>
+  <line x1="300" y1="765" x2="330" y2="765" stroke="#9333ea" stroke-width="2" marker-end="url(#arrow-purple)"/>
+  <text x="337" y="769" fill="#6b7280" font-size="11">LLM Call</text>
+</svg>
