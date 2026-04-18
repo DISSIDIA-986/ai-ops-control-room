@@ -17,10 +17,11 @@ React 19 (Vite + TanStack Router)  →  FastAPI  →  SQLite
 
 ## Modules
 
-1. **Service Registry** — Register and manage AI services, test LLM connections
-2. **Monitoring Dashboard** — Real-time metrics, drift detection, Quick Eval (7Q demo) and Full Eval (36Q) modes with real-time progress tracking, LLM-as-judge semantic scoring (optional)
-3. **Incident Triage & Maintenance Planner** — Create incidents with timeline, 7-item troubleshooting checklist, LLM-generated summaries with human-in-the-loop approval, maintenance plan editor (risk level, rollback plan, validation steps, scheduled date, human approval), schedule evaluation runs from maintenance plan
-4. **Governance & Compliance** — Audit log, data policy documentation, compliance evidence export (includes maintenance actions)
+1. **Overview** (`/`) — Landing page with hero, architecture diagrams (product, system, evaluation pipeline), and a clickable 5-node business flow that walks visitors through the full loop: Register → Run Eval → Drift → Incident → Approve & Export. One-click "Run Quick Eval" CTA jumps to Monitoring with auto-trigger (`/monitoring?quick=1`).
+2. **Service Registry** (`/registry`) — Register and manage AI services, test LLM connections
+3. **Monitoring Dashboard** (`/monitoring`) — Real-time metrics, drift detection, Quick Eval (7Q demo) and Full Eval (36Q) modes with real-time progress tracking, LLM-as-judge semantic scoring (optional). Auto-selects the prod service; `?demo=1` pulses the Quick Eval button.
+4. **Incident Triage & Maintenance Planner** (`/incidents`) — Create incidents with timeline, 7-item troubleshooting checklist, LLM-generated summaries with human-in-the-loop approval, maintenance plan editor (risk level, rollback plan, validation steps, scheduled date, human approval), schedule evaluation runs from maintenance plan
+5. **Governance & Compliance** (`/governance`) — Audit log, data policy documentation, compliance evidence export (includes maintenance actions)
 
 ## Prerequisites
 
@@ -115,6 +116,14 @@ python -m scripts.seed_demo_data
 
 Creates 6 historical evaluation runs showing score improvement over time (factuality: 0.35 → 0.51, policy: 0.85 → 1.00).
 
+## Architecture Diagrams
+
+Three SVGs power the Overview page and live in `frontend/public/diagrams/` (served at `/diagrams/*.svg`). Sources are in `docs/diagrams/`:
+
+- `product-architecture.svg` — business view (user → service → data flow)
+- `system-architecture.svg` — technical view (components, frameworks, deployment)
+- `eval-flow.svg` — evaluation pipeline flowchart (generated via fireworks-tech-graph, no runtime mermaid dependency)
+
 ## Documentation
 
 - `DESIGN.md` — Design system (Satoshi/DM Sans/Geist fonts, sky-600 palette, spacing)
@@ -123,3 +132,5 @@ Creates 6 historical evaluation runs showing score improvement over time (factua
 - `docs/EvalDatasetCard.md` — Golden Q&A dataset documentation
 - `docs/judge-audit-report.md` — DeepSeek V3 judge adversarial audit report
 - `docs/MaintenanceRunbook.md` — Operational procedures
+- `docs/MVP_Overview.md` — MVP architecture and evaluation pipeline writeup
+- `docs/presentation_content.md` — Class presentation deck (12 slides)
