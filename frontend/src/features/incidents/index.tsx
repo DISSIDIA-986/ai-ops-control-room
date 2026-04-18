@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   useIncidents,
+  useIncident,
   useCreateIncident,
   useUpdateIncident,
   useGenerateSummary,
@@ -69,7 +70,12 @@ export function Incidents() {
   const generateSummary = useGenerateSummary()
   const approveSummary = useApproveSummary()
   const [createOpen, setCreateOpen] = useState(false)
+  const [detailIncidentId, setDetailIncidentId] = useState<number | null>(null)
   const [detailIncident, setDetailIncident] = useState<Incident | null>(null)
+  const { data: fetchedIncident } = useIncident(detailIncidentId ?? 0)
+  
+  // Sync fetched data with local state when it changes
+  const displayedIncident = fetchedIncident ?? detailIncident
   const [form, setForm] = useState<IncidentCreate>({
     service_id: 0,
     severity: 'medium',
@@ -77,7 +83,7 @@ export function Incidents() {
     symptoms: '',
     timeline: '',
   })
-  const startEval = useStartEval(detailIncident?.service_id ?? 0)
+  const startEval = useStartEval(displayedIncident?.service_id ?? 0)
   const [draftSummary, setDraftSummary] = useState<string>('')
   const [draftRootCauses, setDraftRootCauses] = useState<string>('')
   const [planForm, setPlanForm] = useState({
@@ -111,20 +117,20 @@ export function Incidents() {
   const handleApprove = (id: number) => {
     approveSummary.mutate(
       { id, summary: draftSummary, root_causes: draftRootCauses },
-      { onSuccess: () => setDetailIncident(null) }
+      { onSuccess: () => { setDetailIncident(null); setDetailIncidentId(null); } }
     )
   }
 
   const handleChecklist = (incidentId: number, key: string, checked: boolean) => {
-    const currentChecklist = detailIncident?.checklist_json
-      ? JSON.parse(detailIncident.checklist_json)
+    const currentChecklist = displayedIncident?.checklist_json
+      ? JSON.parse(displayedIncident.checklist_json)
       : {}
     const updated = { ...currentChecklist, [key]: checked }
 
     // Optimistic update: update local state immediately for responsive UI
-    if (detailIncident) {
+    if (displayedIncident) {
       setDetailIncident({
-        ...detailIncident,
+        ...displayedIncident,
         checklist_json: JSON.stringify(updated),
       })
     }
@@ -174,9 +180,9 @@ export function Incidents() {
       human_approved: planForm.human_approved,
     }
 
-    if (detailIncident) {
+    if (displayedIncident) {
       setDetailIncident({
-        ...detailIncident,
+        ...displayedIncident,
         maintenance_plan_json: JSON.stringify(planData),
       })
     }
@@ -246,23 +252,23 @@ export function Incidents() {
         </div>
       </Header>
       <Main>
-        {detailIncident ? (
+        {displayedIncident ? (
           <div className='space-y-6'>
             <div className='flex items-center justify-between'>
               <div>
-                <h2 className='text-lg font-semibold'>{detailIncident.title}</h2>
-                <p className='text-sm text-muted-foreground'>{detailIncident.symptoms}</p>
-                {detailIncident.timeline && (
+                <h2 className='text-lg font-semibold'>{displayedIncident.title}</h2>
+                <p className='text-sm text-muted-foreground'>{displayedIncident.symptoms}</p>
+                {displayedIncident.timeline && (
                   <div className='mt-2'>
                     <span className='text-xs font-medium text-muted-foreground'>Timeline</span>
-                    <p className='text-sm whitespace-pre-line'>{detailIncident.timeline}</p>
+                    <p className='text-sm whitespace-pre-line'>{displayedIncident.timeline}</p>
                   </div>
                 )}
               </div>
               <div className='flex gap-2 items-center'>
                 <Select
-                  value={detailIncident.status}
-                  onValueChange={(v) => handleStatusChange(detailIncident.id, v)}
+                  value={displayedIncident.status}
+                  onValueChange={(v) => handleStatusChange(displayedIncident.id, v)}
                 >
                   <SelectTrigger className='w-[160px]'>
                     <SelectValue />
@@ -274,7 +280,7 @@ export function Incidents() {
                     <SelectItem value='closed'>Closed</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button variant='outline' onClick={() => setDetailIncident(null)}>Back</Button>
+                <Button variant='outline' onClick={() => { setDetailIncident(null); setDetailIncidentId(null); }}>Back</Button>
               </div>
             </div>
 
@@ -283,15 +289,15 @@ export function Incidents() {
               <CardContent>
                 <div className='space-y-3'>
                   {CHECKLIST_ITEMS.map(({ key, label }) => {
-                    const checklist = detailIncident.checklist_json
-                      ? JSON.parse(detailIncident.checklist_json)
+                    const checklist = displayedIncident.checklist_json
+                      ? JSON.parse(displayedIncident.checklist_json)
                       : {}
                     return (
                       <div key={key} className='flex items-center gap-2'>
                         <Checkbox
                           checked={checklist[key] || false}
                           onCheckedChange={(checked) =>
-                            handleChecklist(detailIncident.id, key, !!checked)
+                            handleChecklist(displayedIncident.id, key, !!checked)
                           }
                         />
                         <Label>{label}</Label>
@@ -308,7 +314,7 @@ export function Incidents() {
                   <CardTitle>LLM Summary</CardTitle>
                   <Button
                     variant='outline'
-                    onClick={() => handleGenerate(detailIncident.id)}
+                    onClick={() => handleGenerate(displayedIncident.id)}
                     disabled={generateSummary.isPending}
                   >
                     {generateSummary.isPending ? 'Generating...' : 'Generate Summary'}
@@ -316,12 +322,12 @@ export function Incidents() {
                 </div>
               </CardHeader>
               <CardContent>
-                {detailIncident.human_approved ? (
+                {displayedIncident.human_approved ? (
                   <div className='space-y-2'>
                     <Badge variant='secondary'>Approved</Badge>
-                    <p>{detailIncident.llm_summary}</p>
+                    <p>{displayedIncident.llm_summary}</p>
                     <p className='text-sm text-muted-foreground'>
-                      Root causes: {detailIncident.llm_root_cause}
+                      Root causes: {displayedIncident.llm_root_cause}
                     </p>
                   </div>
                 ) : (
@@ -343,7 +349,7 @@ export function Incidents() {
                       />
                     </div>
                     <Button
-                      onClick={() => handleApprove(detailIncident.id)}
+                      onClick={() => handleApprove(displayedIncident.id)}
                       disabled={!draftSummary || approveSummary.isPending}
                     >
                       {approveSummary.isPending ? 'Approving...' : 'Approve Summary'}
@@ -357,8 +363,8 @@ export function Incidents() {
               <CardHeader>
                 <div className='flex items-center justify-between'>
                   <CardTitle>Maintenance Plan</CardTitle>
-                  {detailIncident.maintenance_plan_json && (() => {
-                    const plan = JSON.parse(detailIncident.maintenance_plan_json)
+                  {displayedIncident.maintenance_plan_json && (() => {
+                    const plan = JSON.parse(displayedIncident.maintenance_plan_json)
                     return plan.human_approved ? (
                       <Badge className='bg-green-600'>Approved</Badge>
                     ) : (
@@ -427,7 +433,7 @@ export function Incidents() {
                   </div>
                   <div className='flex gap-2'>
                     <Button
-                      onClick={() => handleSavePlan(detailIncident.id)}
+                      onClick={() => handleSavePlan(displayedIncident.id)}
                       disabled={updateIncident.isPending}
                     >
                       {updateIncident.isPending ? 'Saving...' : 'Save Plan'}
@@ -470,6 +476,7 @@ export function Incidents() {
                     key={i.id}
                     className='cursor-pointer'
                     onClick={() => {
+                      setDetailIncidentId(i.id)
                       setDetailIncident(i)
                       setDraftSummary(i.llm_summary || '')
                       setDraftRootCauses(i.llm_root_cause || '')

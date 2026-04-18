@@ -30,7 +30,11 @@ export function useUpdateIncident() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: Record<string, unknown> }) =>
       api.put<Incident>(`/incidents/${id}`, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['incidents'] }),
+    onSuccess: (updatedIncident, { id }) => {
+      qc.invalidateQueries({ queryKey: ['incidents'] })
+      qc.invalidateQueries({ queryKey: ['incidents', id] })
+      qc.setQueryData(['incidents', id], updatedIncident)
+    },
   })
 }
 
