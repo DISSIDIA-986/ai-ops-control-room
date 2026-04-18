@@ -152,6 +152,41 @@ def test_shell_enabled_false_respected(fresh_observability, monkeypatch):
     assert os.environ.get("LANGFUSE_PUBLIC_KEY") == "pk-lf-valid"
 
 
+@pytest.mark.parametrize("falsey", ["false", "0", "off", "no", "FALSE", "Off", "No"])
+def test_falsey_env_forms_all_disable_tracing(fresh_observability, monkeypatch, falsey):
+    """REGRESSION (Codex P1-2): pydantic-settings BaseSettings treats "0", "off",
+    "no" (case-insensitive) as falsey for bool fields. Manual flag parsing must
+    accept the same forms, or a privacy-sensitive deployment using
+    LANGFUSE_ENABLED=0 silently ships traces despite an explicit kill switch."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-valid")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-valid")
+    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", falsey)
+    _patch_settings(monkeypatch, pub="", sec="", enabled=True)
+    from backend.app import observability
+    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: {})
+
+    active = fresh_observability.init_langfuse()
+    assert active is False, f"{falsey!r} should disable tracing (pydantic accepts it as bool False)"
+
+
+def test_is_langfuse_active_mirrors_init_result(fresh_observability, monkeypatch):
+    """REGRESSION (Codex P1-1): downstream modules (eval_harness, llm/client)
+    gate on is_langfuse_active() instead of settings.langfuse_active, so the
+    flag is guaranteed consistent with the resolved runtime decision — even
+    in the shell-env-only deployment path where settings.langfuse_active
+    could disagree with what init_langfuse() actually activated."""
+    # Shell has creds, no .env — common container/CI deploy
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-container")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-container")
+    _patch_settings(monkeypatch, pub="", sec="", enabled=True)
+    from backend.app import observability
+    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: {})
+
+    assert fresh_observability.is_langfuse_active() is False  # not yet initialized
+    fresh_observability.init_langfuse()
+    assert fresh_observability.is_langfuse_active() is True
+
+
 def test_dotenv_wins_over_shell_env(fresh_observability, monkeypatch, caplog):
     """REGRESSION: shell env var `LANGFUSE_PUBLIC_KEY` from another project
     must NOT override the project's .env file. Traces would otherwise land in

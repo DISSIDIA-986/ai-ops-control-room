@@ -8,7 +8,7 @@ import httpx
 
 # Sync Langfuse env vars BEFORE importing langfuse SDK so @observe picks them up.
 # Idempotent; safe if main.py already called it.
-from backend.app.observability import init_langfuse
+from backend.app.observability import init_langfuse, is_langfuse_active
 
 init_langfuse()
 
@@ -146,7 +146,7 @@ def chat(messages: list[dict], model: str | None = None, timeout: int | None = N
 
     # Enrich the Langfuse generation with model + usage (Ollama counts tokens
     # via prompt_eval_count / eval_count). No-op if Langfuse disabled.
-    if _LANGFUSE_OK and settings.langfuse_active:
+    if _LANGFUSE_OK and is_langfuse_active():
         try:
             get_client().update_current_generation(
                 model=model,

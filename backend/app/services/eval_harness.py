@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 # Sync Langfuse env vars BEFORE importing langfuse.openai so the drop-in
 # picks them up. Idempotent; safe if main.py already called it.
-from backend.app.observability import init_langfuse
+from backend.app.observability import init_langfuse, is_langfuse_active
 
 init_langfuse()
 
@@ -37,7 +37,7 @@ from backend.app.llm.client import LLMUnavailableError
 # langfuse package is missing or broken so a bad observability layer can't
 # crash the whole API at startup (evaluations router + scheduler both
 # eager-import this module).
-if settings.langfuse_active:
+if is_langfuse_active():
     try:
         from langfuse.openai import OpenAI  # type: ignore[assignment]
     except ImportError:
