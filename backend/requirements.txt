@@ -9,4 +9,5 @@ apscheduler>=3.10
 python-multipart>=0.0.9
 httpx>=0.27
 pytest>=8.0
-langfuse>=3.0
+langfuse>=3.0,<4  # conservative pin; both v3 and v4 use same OTel ingest. Matches jobpilot-ai 3.14.6 for consistency across projects.
+python-dotenv>=1.0  # required by observability.py to read .env directly (works around pydantic-settings shell-env > .env priority)
