@@ -181,10 +181,36 @@ def init_langfuse() -> bool:
             shell_pub[:20], dotenv_pub[:20],
         )
 
-    # Resolve effective creds: .env first, fall back to shell env.
-    pub = dotenv_pub or shell_pub
-    sec = dotenv_sec or shell_sec
-    host = dotenv_host or shell_host or "https://us.cloud.langfuse.com"
+    # Resolve effective creds: treat (public_key, secret_key) as ATOMIC per
+    # source. Langfuse authenticates them as a pair, so mixing public from
+    # .env with secret from shell produces a client that looks healthy here
+    # but every ingest request gets rejected. Only accept a source that
+    # provides BOTH keys; otherwise fall through.
+    dotenv_pair = (dotenv_pub, dotenv_sec) if (dotenv_pub and dotenv_sec) else None
+    shell_pair = (shell_pub, shell_sec) if (shell_pub and shell_sec) else None
+
+    if dotenv_pair:
+        pub, sec = dotenv_pair
+        host = dotenv_host or "https://us.cloud.langfuse.com"
+    elif shell_pair:
+        pub, sec = shell_pair
+        host = shell_host or "https://us.cloud.langfuse.com"
+    else:
+        pub, sec = "", ""
+        host = dotenv_host or shell_host or "https://us.cloud.langfuse.com"
+
+    # Warn when a source provides only half the pair — usually a
+    # misconfiguration worth surfacing.
+    if (dotenv_pub and not dotenv_sec) or (dotenv_sec and not dotenv_pub):
+        logger.warning(
+            ".env provides only one of LANGFUSE_PUBLIC_KEY/LANGFUSE_SECRET_KEY — "
+            "both required. Falling back to shell env."
+        )
+    if (shell_pub and not shell_sec) or (shell_sec and not shell_pub):
+        logger.warning(
+            "Shell env provides only one of LANGFUSE_PUBLIC_KEY/LANGFUSE_SECRET_KEY — "
+            "both required. Tracing will be disabled."
+        )
 
     # Resolve enabled flag: any explicit falsey wins (from either source).
     # Accepts the same forms pydantic-settings does for bool fields — a
