@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
-from sqlmodel import Session, select
+from sqlmodel import Session, select, or_
 
 from backend.app.database import get_session
 from backend.app.deps.auth import get_current_user
@@ -21,14 +21,34 @@ def get_audit_log(
     limit: int = Query(default=50, le=200),
     offset: int = Query(default=0, ge=0),
     action: str | None = Query(default=None),
+    search: str | None = Query(default=None, description="Search in username or target"),
+    start_date: datetime | None = Query(default=None, description="Filter from this date (ISO format)"),
+    end_date: datetime | None = Query(default=None, description="Filter until this date (ISO format)"),
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
     _: None = Depends(require_role(["admin"])),
 ):
-    """Query audit log (admin only, M5: pagination)."""
+    """Query audit log with filters (admin only, M5: pagination)."""
     query = select(AuditLog).order_by(AuditLog.timestamp.desc())  # type: ignore[union-attr]
+    
     if action:
         query = query.where(AuditLog.action == action)
+    
+    if search:
+        search_lower = f"%{search.lower()}%"
+        query = query.where(
+            or_(
+                AuditLog.username.ilike(search_lower),
+                AuditLog.target_table.ilike(search_lower),
+            )
+        )
+    
+    if start_date:
+        query = query.where(AuditLog.timestamp >= start_date)
+    
+    if end_date:
+        query = query.where(AuditLog.timestamp <= end_date)
+    
     entries = session.exec(query.offset(offset).limit(limit)).all()
     return entries
 
