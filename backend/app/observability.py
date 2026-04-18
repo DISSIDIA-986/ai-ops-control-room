@@ -49,28 +49,28 @@ def _candidate_dotenv_paths() -> list[Path]:
     return paths
 
 
-def _load_dotenv_langfuse_keys() -> dict[str, str]:
+def _load_dotenv_langfuse_keys() -> tuple[dict[str, str], bool]:
     """Read LANGFUSE_* keys from the project's .env file, bypassing shell env.
 
-    Critical for multi-project Langfuse setups: pydantic-settings default
-    priority is shell env > .env file, so a stray `export LANGFUSE_PUBLIC_KEY`
-    from another project silently overrides this project's credentials and
-    traces end up in the wrong place. This function reads .env directly and
-    returns only the LANGFUSE_* values so we can use them as source of truth.
+    Returns (keys_dict, file_found). Empty values are preserved in keys_dict
+    so callers can distinguish "absent" (not in file) from "explicitly blank"
+    (in file but empty) — blanking a key in .env should count as intent to
+    disable, not silently fall through to a leaked shell key.
 
-    Returns empty dict if no .env is found or python-dotenv is unavailable.
+    Returns ({}, False) if no .env is found or python-dotenv is unavailable.
     """
     try:
         from dotenv import dotenv_values
     except ImportError:
-        return {}
+        return {}, False
     for path in _candidate_dotenv_paths():
         if path.exists():
             vals = dotenv_values(path)
-            keys = {k: v for k, v in vals.items() if k and k.startswith("LANGFUSE_") and v}
-            if keys:
-                return keys
-    return {}
+            # Include all LANGFUSE_* keys (even empty values) so the caller
+            # can distinguish absent-from-file vs explicit-clear.
+            keys = {k: (v or "") for k, v in vals.items() if k and k.startswith("LANGFUSE_")}
+            return keys, True
+    return {}, False
 
 logger = logging.getLogger(__name__)
 
@@ -160,11 +160,16 @@ def init_langfuse() -> bool:
     # - Shell env is still respected when `.env` lacks credentials, so container
     #   / Kubernetes / CI deployments that inject creds via process env keep
     #   working. Never silently drop them.
-    dotenv_keys = _load_dotenv_langfuse_keys()
+    dotenv_keys, dotenv_present = _load_dotenv_langfuse_keys()
     dotenv_pub = dotenv_keys.get("LANGFUSE_PUBLIC_KEY", "").strip()
     dotenv_sec = dotenv_keys.get("LANGFUSE_SECRET_KEY", "").strip()
     dotenv_host = dotenv_keys.get("LANGFUSE_HOST", "").strip()
     dotenv_enabled_raw = dotenv_keys.get("LANGFUSE_ENABLED", "").strip().lower()
+    # If .env has ANY LANGFUSE_* key (even blank), the project "owns" its
+    # Langfuse config — do NOT fall back to shell env. This ensures that
+    # clearing keys in .env actually disables tracing instead of silently
+    # inheriting a leaked key from the shell.
+    dotenv_owns_config = dotenv_present and bool(dotenv_keys)
 
     shell_pub = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip()
     shell_sec = os.environ.get("LANGFUSE_SECRET_KEY", "").strip()
@@ -185,31 +190,36 @@ def init_langfuse() -> bool:
     # source. Langfuse authenticates them as a pair, so mixing public from
     # .env with secret from shell produces a client that looks healthy here
     # but every ingest request gets rejected. Only accept a source that
-    # provides BOTH keys; otherwise fall through.
+    # provides BOTH keys.
     dotenv_pair = (dotenv_pub, dotenv_sec) if (dotenv_pub and dotenv_sec) else None
     shell_pair = (shell_pub, shell_sec) if (shell_pub and shell_sec) else None
 
     if dotenv_pair:
         pub, sec = dotenv_pair
-        host = dotenv_host or "https://us.cloud.langfuse.com"
-    elif shell_pair:
+    elif shell_pair and not dotenv_owns_config:
+        # Shell creds only used when .env isn't authoritative for this project.
+        # Prevents shell leaks from re-enabling tracing when .env intentionally
+        # cleared its Langfuse keys.
         pub, sec = shell_pair
-        host = shell_host or "https://us.cloud.langfuse.com"
     else:
         pub, sec = "", ""
-        host = dotenv_host or shell_host or "https://us.cloud.langfuse.com"
+
+    # Host resolves independently of which source provided the creds: common
+    # case is .env holds creds while shell injects LANGFUSE_HOST for EU or
+    # self-hosted (or vice versa in containers). Never drop a custom host.
+    host = dotenv_host or shell_host or "https://us.cloud.langfuse.com"
 
     # Warn when a source provides only half the pair — usually a
     # misconfiguration worth surfacing.
     if (dotenv_pub and not dotenv_sec) or (dotenv_sec and not dotenv_pub):
         logger.warning(
             ".env provides only one of LANGFUSE_PUBLIC_KEY/LANGFUSE_SECRET_KEY — "
-            "both required. Falling back to shell env."
+            "both required."
         )
     if (shell_pub and not shell_sec) or (shell_sec and not shell_pub):
         logger.warning(
             "Shell env provides only one of LANGFUSE_PUBLIC_KEY/LANGFUSE_SECRET_KEY — "
-            "both required. Tracing will be disabled."
+            "both required."
         )
 
     # Resolve enabled flag: any explicit falsey wins (from either source).
@@ -249,7 +259,7 @@ def init_langfuse() -> bool:
     os.environ["LANGFUSE_HOST"] = host
     os.environ["LANGFUSE_TRACING_ENABLED"] = "true"
     # Track for logging which source was used, so operators can tell at a glance.
-    cred_source = ".env" if dotenv_pub else "shell-env"
+    cred_source = ".env" if dotenv_pair else "shell-env"
 
     # Install the mask by constructing the global Langfuse client with it.
     # All subsequent `get_client()` calls and `langfuse.openai` tracing will
