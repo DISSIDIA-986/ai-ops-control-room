@@ -74,19 +74,62 @@ def test_init_disabled_when_keys_missing(fresh_observability, monkeypatch):
     assert "LANGFUSE_SECRET_KEY" not in os.environ
 
 
-def test_init_disabled_clears_inherited_env(fresh_observability, monkeypatch):
-    """A stray shell `export LANGFUSE_PUBLIC_KEY=...` must not secretly re-enable
-    tracing when settings say disabled. Init should scrub inherited credentials."""
-    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-inherited-from-shell")
-    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-inherited-from-shell")
-    _patch_settings(monkeypatch, pub="", sec="", enabled=True)
+def test_dotenv_explicit_disable_scrubs_shell_creds(fresh_observability, monkeypatch):
+    """When .env says LANGFUSE_ENABLED=false, shell-leaked creds MUST be
+    scrubbed so nothing accidentally re-enables tracing against the wrong
+    project. Distinct from `test_shell_enabled_false_respected`: here the
+    opt-out comes from the repo's .env, so it's project-scoped intent."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-shell-leak")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-shell-leak")
+    _patch_settings(monkeypatch, pub="", sec="", enabled=False)
 
     active = fresh_observability.init_langfuse()
 
     assert active is False
+    # .env opted out → shell creds scrubbed to prevent accidental re-enable
     assert "LANGFUSE_PUBLIC_KEY" not in os.environ
     assert "LANGFUSE_SECRET_KEY" not in os.environ
     assert os.environ.get("LANGFUSE_TRACING_ENABLED") == "false"
+
+
+def test_shell_env_used_when_dotenv_absent(fresh_observability, monkeypatch):
+    """REGRESSION (Codex P1): Deployments without a .env file — Docker, K8s, CI
+    pipelines — supply Langfuse credentials via process env. Those deployments
+    MUST NOT have tracing silently disabled."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-container-inject")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-container-inject")
+    monkeypatch.setenv("LANGFUSE_HOST", "https://us.cloud.langfuse.com")
+    # Patch settings to empty (simulating no .env file / no config defaults)
+    _patch_settings(monkeypatch, pub="", sec="", enabled=True)
+    # Override _patch_settings' fake dotenv to return empty dict (no .env file)
+    from backend.app import observability
+    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: {})
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is True, "shell env must keep tracing alive when .env absent"
+    # Credentials preserved in os.environ
+    assert os.environ["LANGFUSE_PUBLIC_KEY"] == "pk-lf-container-inject"
+    assert os.environ["LANGFUSE_SECRET_KEY"] == "sk-lf-container-inject"
+    assert os.environ.get("LANGFUSE_TRACING_ENABLED") == "true"
+
+
+def test_shell_enabled_false_respected(fresh_observability, monkeypatch):
+    """Runtime kill-switch via LANGFUSE_ENABLED=false or LANGFUSE_TRACING_ENABLED=false
+    in shell env must disable tracing even when creds are present."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-valid")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-valid")
+    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "false")
+    _patch_settings(monkeypatch, pub="", sec="", enabled=True)
+    from backend.app import observability
+    monkeypatch.setattr(observability, "_load_dotenv_langfuse_keys", lambda: {})
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is False
+    assert os.environ.get("LANGFUSE_TRACING_ENABLED") == "false"
+    # Shell-disabled path does NOT scrub creds — allows runtime re-enable.
+    assert os.environ.get("LANGFUSE_PUBLIC_KEY") == "pk-lf-valid"
 
 
 def test_dotenv_wins_over_shell_env(fresh_observability, monkeypatch, caplog):
