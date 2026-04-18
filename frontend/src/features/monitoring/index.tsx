@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
+import { useSearch, useNavigate } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import { useServices } from '@/hooks/use-services'
 import { useMetrics, useEvaluations, useDriftStatus } from '@/hooks/use-metrics'
 import {
@@ -67,12 +69,25 @@ function ErrorSummary({ run }: { run: EvalRunStatus }) {
 
 export function Dashboard() {
   const { data: services } = useServices()
+  const search = useSearch({ strict: false }) as { quick?: string; demo?: string }
+  const navigate = useNavigate()
   const [selectedServiceId, setSelectedServiceId] = useState<number>(0)
+  const [quickAutoTriggered, setQuickAutoTriggered] = useState(false)
   const [selectedRunId, setSelectedRunId] = useState<number | null>(null)
   const [expandedQuestion, setExpandedQuestion] = useState<number | null>(null)
   const [compareRunA, setCompareRunA] = useState<number | null>(null)
   const [compareRunB, setCompareRunB] = useState<number | null>(null)
   const [showCompare, setShowCompare] = useState(false)
+
+  // Auto-select the prod service on first load (falls back to first service).
+  // Uses the typed `environment` field, not a name substring, so future services
+  // with "prod" in their name (e.g. "product-demo") won't accidentally match.
+  useEffect(() => {
+    if (!selectedServiceId && services?.length) {
+      const prod = services.find((s) => s.environment === 'prod') ?? services[0]
+      if (prod?.id) setSelectedServiceId(prod.id)
+    }
+  }, [services, selectedServiceId])
 
   const serviceId = selectedServiceId || services?.[0]?.id || 0
 
@@ -109,6 +124,29 @@ export function Dashboard() {
 
   const latest = metrics?.[0]
   const isRunning = activeRun && ['pending', 'running'].includes(activeRun.status)
+
+  // Auto-trigger Quick Eval when landing on /monitoring?quick=1 (from Overview CTA).
+  // Fires once per mount, only if no run is in progress and a service is selected.
+  useEffect(() => {
+    if (
+      search.quick === '1' &&
+      !quickAutoTriggered &&
+      !isRunning &&
+      serviceId &&
+      !startEval.isPending
+    ) {
+      setQuickAutoTriggered(true)
+      startEval.mutate('quick', {
+        onError: (err) => {
+          toast.error(
+            `Auto-start Quick Eval failed: ${err instanceof Error ? err.message : 'unknown error'}. Try the button below.`,
+          )
+        },
+      })
+      // Strip the query param so a refresh doesn't re-trigger.
+      navigate({ to: '/monitoring', search: {} as never, replace: true })
+    }
+  }, [search.quick, quickAutoTriggered, isRunning, serviceId, startEval, navigate])
   const progressPct = activeRun
     ? Math.round((activeRun.completed_questions / activeRun.total_questions) * 100)
     : 0
@@ -147,7 +185,11 @@ export function Dashboard() {
       </Header>
       <Main>
         {drift?.drift_detected && (
-          <div className='mb-4 rounded-lg bg-destructive/15 p-4 text-destructive'>
+          <div
+            role='status'
+            aria-live='polite'
+            className='mb-4 rounded-lg bg-destructive/15 p-4 text-destructive animate-in zoom-in-95 fade-in duration-500'
+          >
             <strong>Drift Detected!</strong> Quality score dropped below threshold (
             {drift.threshold}). Last eval score:{' '}
             {drift.last_eval?.score.toFixed(2)}
@@ -310,6 +352,11 @@ export function Dashboard() {
               variant='outline'
               onClick={() => startEval.mutate('quick')}
               disabled={startEval.isPending || !!isRunning || !serviceId}
+              className={
+                search.demo === '1' && !isRunning && !startEval.isPending
+                  ? 'animate-pulse'
+                  : undefined
+              }
             >
               Quick Eval (7Q)
             </Button>

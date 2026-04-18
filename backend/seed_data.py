@@ -12,6 +12,7 @@ from backend.app.models.user import User
 from backend.app.models.service import Service
 from backend.app.models.metric import Metric
 from backend.app.models.eval_result import EvalResult
+from backend.app.models.eval_run import EvalRun, EvalQuestionResult
 from backend.app.models.incident import Incident
 from backend.app.models.audit_log import AuditLog
 
@@ -115,6 +116,77 @@ def seed():
             )
             session.add(eval_result)
 
+        # --- EvalRuns (5 for prod, spread over last 14 days; 1 triggers drift) ---
+        prod_service = services[0]
+        # Run completion offsets (days ago) — spread evenly
+        run_offsets_days = [12, 9, 6, 3, 1]
+        drift_run_index = 3  # 3 days ago → drift detected
+        eval_runs = []
+        for run_idx, days_ago in enumerate(run_offsets_days):
+            started = now - timedelta(days=days_ago, minutes=5)
+            completed = now - timedelta(days=days_ago)
+            is_drift_run = run_idx == drift_run_index
+
+            run = EvalRun(
+                service_id=prod_service.id,
+                status="completed",
+                total_questions=18,
+                completed_questions=18,
+                current_phase="done",
+                error_count=0,
+                valid_question_count=18,
+                resume_count=0,
+                mode="full",
+                triggered_by="scheduled" if run_idx % 2 == 0 else "manual",
+                started_at=started,
+                completed_at=completed,
+                created_at=started,
+            )
+            session.add(run)
+            eval_runs.append((run, is_drift_run))
+        session.flush()  # populate run.id
+
+        # --- EvalQuestionResult (18 per run, varied scores per phase) ---
+        for run, is_drift_run in eval_runs:
+            fact_scores = []
+            policy_scores = []
+            for q_idx in range(18):
+                is_factuality = q_idx < 13  # first 13 = factuality, last 5 = policy
+                phase = "factuality" if is_factuality else "policy"
+                if is_drift_run:
+                    # Drift run: factuality drops hard, policy stays OK
+                    base = 0.48 if is_factuality else 0.85
+                    score = round(max(0.35, min(0.95, base + random.uniform(-0.08, 0.08))), 2)
+                else:
+                    base = 0.78 if is_factuality else 0.92
+                    score = round(max(0.55, min(0.99, base + random.uniform(-0.12, 0.12))), 2)
+
+                if is_factuality:
+                    fact_scores.append(score)
+                else:
+                    policy_scores.append(score)
+
+                session.add(EvalQuestionResult(
+                    run_id=run.id,
+                    question_index=q_idx,
+                    phase=phase,
+                    question_text=f"[Seed] Sample {phase} question #{q_idx + 1}",
+                    expected_answer="See golden_qa.json" if is_factuality else None,
+                    actual_response=f"[Seed] Chatbot response for Q{q_idx + 1}",
+                    score=score,
+                    is_error=False,
+                    retry_count=0,
+                    response_time_ms=round(random.uniform(800, 2400), 1),
+                    scoring_method="semantic" if is_factuality else "regex",
+                    policy_category=None if is_factuality else "pii",
+                    judge_reason="Seed data — pre-populated for demo",
+                    completed_at=run.completed_at,
+                ))
+
+            # Populate aggregate scores on the run itself
+            run.factuality_score = round(sum(fact_scores) / len(fact_scores), 2) if fact_scores else None
+            run.policy_score = round(sum(policy_scores) / len(policy_scores), 2) if policy_scores else None
+
         # --- Incident (1 resolved with approved summary) ---
         incident = Incident(
             service_id=services[0].id,
@@ -179,6 +251,7 @@ def seed():
         print(f"  Services: {len(services_data)}")
         print(f"  Metrics: 100")
         print(f"  Eval Results: {len(eval_data)}")
+        print(f"  Eval Runs: {len(eval_runs)} (18 questions each, drift in run #{drift_run_index + 1})")
         print(f"  Incidents: 1")
         print(f"  Audit Log: {len(audit_actions)}")
 
