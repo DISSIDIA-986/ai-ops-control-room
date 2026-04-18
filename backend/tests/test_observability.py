@@ -254,6 +254,64 @@ def test_dotenv_clear_prevents_shell_leak_fallback(fresh_observability, monkeypa
     assert active is False, ".env blank must disable, not fall through to shell"
 
 
+def test_dotenv_host_only_allows_shell_creds(fresh_observability, monkeypatch):
+    """REGRESSION (Codex P1 round 5): .env with ONLY LANGFUSE_HOST/ENABLED
+    (no credentials) is a valid split config — repo pins destination, runtime
+    injects creds. Must not force tracing off just because .env mentions
+    some Langfuse config."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-runtime-inject")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-runtime-inject")
+    from backend.app import observability
+    # .env file present with only HOST (no PUBLIC_KEY/SECRET_KEY mentioned)
+    monkeypatch.setattr(
+        observability,
+        "_load_dotenv_langfuse_keys",
+        lambda: ({"LANGFUSE_HOST": "https://eu.cloud.langfuse.com"}, True),
+    )
+    _patch_settings_noop = lambda: None  # bypass standard _patch_settings override
+    # Manually patch settings to avoid the helper overriding our loader stub
+    from backend.app.config import settings
+    monkeypatch.setattr(settings, "LANGFUSE_PUBLIC_KEY", "")
+    monkeypatch.setattr(settings, "LANGFUSE_SECRET_KEY", "")
+    monkeypatch.setattr(settings, "LANGFUSE_ENABLED", True)
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is True, "shell creds should activate when .env has no cred keys"
+    assert os.environ["LANGFUSE_PUBLIC_KEY"] == "pk-lf-runtime-inject"
+    assert os.environ["LANGFUSE_HOST"] == "https://eu.cloud.langfuse.com"
+
+
+def test_dotenv_fallback_path_when_first_has_no_langfuse_keys(
+    fresh_observability, monkeypatch, tmp_path
+):
+    """REGRESSION (Codex P2 round 5): candidate paths are CWD/.env then
+    repo-root/.env. Before the fix, if CWD/.env existed but had no
+    LANGFUSE_* keys, the loader returned ({}, True) and never checked
+    the repo-root fallback — even if THAT file had valid keys."""
+    # Simulate: CWD has a .env with only DB config (no Langfuse keys)
+    cwd_dir = tmp_path / "cwd"
+    cwd_dir.mkdir()
+    (cwd_dir / ".env").write_text("DATABASE_URL=sqlite:///local.db\n")
+    monkeypatch.chdir(cwd_dir)
+
+    # Repo-root fallback has the Langfuse keys. Monkeypatch the module's
+    # _REPO_ROOT to point at our test's second dir
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir()
+    (repo_dir / ".env").write_text(
+        "LANGFUSE_PUBLIC_KEY=pk-lf-from-repo-root\n"
+        "LANGFUSE_SECRET_KEY=sk-lf-from-repo-root\n"
+    )
+    from backend.app import observability
+    monkeypatch.setattr(observability, "_REPO_ROOT", repo_dir)
+
+    keys, found = fresh_observability._load_dotenv_langfuse_keys()
+    assert found is True
+    assert keys.get("LANGFUSE_PUBLIC_KEY") == "pk-lf-from-repo-root"
+    assert keys.get("LANGFUSE_SECRET_KEY") == "sk-lf-from-repo-root"
+
+
 def test_is_langfuse_active_mirrors_init_result(fresh_observability, monkeypatch):
     """REGRESSION (Codex P1-1): downstream modules (eval_harness, llm/client)
     gate on is_langfuse_active() instead of settings.langfuse_active, so the

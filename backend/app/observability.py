@@ -63,14 +63,21 @@ def _load_dotenv_langfuse_keys() -> tuple[dict[str, str], bool]:
         from dotenv import dotenv_values
     except ImportError:
         return {}, False
+    file_found = False
     for path in _candidate_dotenv_paths():
-        if path.exists():
-            vals = dotenv_values(path)
-            # Include all LANGFUSE_* keys (even empty values) so the caller
-            # can distinguish absent-from-file vs explicit-clear.
-            keys = {k: (v or "") for k, v in vals.items() if k and k.startswith("LANGFUSE_")}
+        if not path.exists():
+            continue
+        file_found = True
+        vals = dotenv_values(path)
+        # Include all LANGFUSE_* keys (even empty values) so the caller
+        # can distinguish absent-from-file vs explicit-clear.
+        keys = {k: (v or "") for k, v in vals.items() if k and k.startswith("LANGFUSE_")}
+        if keys:
             return keys, True
-    return {}, False
+        # This .env has no LANGFUSE_* keys — continue searching fallback
+        # paths (e.g., `backend/.env` holds DB config only, repo-root `.env`
+        # holds Langfuse keys).
+    return {}, file_found
 
 logger = logging.getLogger(__name__)
 
@@ -160,16 +167,17 @@ def init_langfuse() -> bool:
     # - Shell env is still respected when `.env` lacks credentials, so container
     #   / Kubernetes / CI deployments that inject creds via process env keep
     #   working. Never silently drop them.
-    dotenv_keys, dotenv_present = _load_dotenv_langfuse_keys()
+    dotenv_keys, _ = _load_dotenv_langfuse_keys()
     dotenv_pub = dotenv_keys.get("LANGFUSE_PUBLIC_KEY", "").strip()
     dotenv_sec = dotenv_keys.get("LANGFUSE_SECRET_KEY", "").strip()
     dotenv_host = dotenv_keys.get("LANGFUSE_HOST", "").strip()
     dotenv_enabled_raw = dotenv_keys.get("LANGFUSE_ENABLED", "").strip().lower()
-    # If .env has ANY LANGFUSE_* key (even blank), the project "owns" its
-    # Langfuse config — do NOT fall back to shell env. This ensures that
-    # clearing keys in .env actually disables tracing instead of silently
-    # inheriting a leaked key from the shell.
-    dotenv_owns_config = dotenv_present and bool(dotenv_keys)
+    # Credential ownership: only the cred keys count. If .env sets only
+    # LANGFUSE_HOST or LANGFUSE_ENABLED (a valid split config: repo pins
+    # the destination, runtime injects creds), shell creds should still
+    # apply. Owning config means .env MENTIONED either cred key — present
+    # with a value (use it) or blank (explicit opt-out).
+    dotenv_owns_creds = "LANGFUSE_PUBLIC_KEY" in dotenv_keys or "LANGFUSE_SECRET_KEY" in dotenv_keys
 
     shell_pub = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip()
     shell_sec = os.environ.get("LANGFUSE_SECRET_KEY", "").strip()
@@ -196,7 +204,7 @@ def init_langfuse() -> bool:
 
     if dotenv_pair:
         pub, sec = dotenv_pair
-    elif shell_pair and not dotenv_owns_config:
+    elif shell_pair and not dotenv_owns_creds:
         # Shell creds only used when .env isn't authoritative for this project.
         # Prevents shell leaks from re-enabling tracing when .env intentionally
         # cleared its Langfuse keys.
