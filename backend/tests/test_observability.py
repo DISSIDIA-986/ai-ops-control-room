@@ -336,22 +336,25 @@ def test_shell_host_overrides_dotenv_host(fresh_observability, monkeypatch):
     assert os.environ["LANGFUSE_HOST"] == "https://eu.cloud.langfuse.com"
 
 
-def test_dotenv_explicit_enable_beats_leaked_shell_disable(fresh_observability, monkeypatch):
-    """REGRESSION (Codex P2 round 6): `.env` explicitly enabling Langfuse must
-    beat a stray `LANGFUSE_TRACING_ENABLED=false` leaked from another project's
-    shell. Same category of bug as the cred leak: a disable flag from outside
-    this project shouldn't silently kill observability."""
-    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "false")  # leaked from elsewhere
+def test_runtime_kill_switch_wins_over_dotenv_creds(fresh_observability, monkeypatch):
+    """DESIGN DECISION (Codex rounds 6↔7): runtime shell `LANGFUSE_TRACING_ENABLED=false`
+    or `LANGFUSE_ENABLED=false` disables tracing even when .env has valid creds.
+    Rationale: operators need a kill-switch for privacy/incident response, and
+    that must work without redeploying. Consequence: a leaked disable flag from
+    another project's shell session COULD silently disable tracing here — but
+    the primary leak we mitigate (wrong-project creds) is fully protected by
+    dotenv-first atomic pair resolution; the flag-leak is a narrower concern
+    that doesn't justify breaking the kill-switch."""
+    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "false")
     _patch_settings(
         monkeypatch,
         pub="pk-lf-valid",
         sec="sk-lf-valid",
-        enabled=True,  # .env explicitly enables
+        enabled=True,
     )
 
     active = fresh_observability.init_langfuse()
-
-    assert active is True, ".env explicit enable must beat shell-leaked disable"
+    assert active is False, "runtime kill-switch must disable tracing"
 
 
 def test_is_langfuse_active_mirrors_init_result(fresh_observability, monkeypatch):
