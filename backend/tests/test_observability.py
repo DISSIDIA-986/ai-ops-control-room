@@ -54,7 +54,11 @@ def _patch_settings(monkeypatch, *, pub="", sec="", host="https://us.cloud.langf
         fake_dotenv["LANGFUSE_SECRET_KEY"] = sec
     if host:
         fake_dotenv["LANGFUSE_HOST"] = host
-    fake_dotenv["LANGFUSE_ENABLED"] = "true" if enabled else "false"
+    # Only set LANGFUSE_ENABLED when the test explicitly disables. Default
+    # omits the key (mirrors the common case where .env doesn't set it),
+    # so shell runtime overrides remain effective.
+    if not enabled:
+        fake_dotenv["LANGFUSE_ENABLED"] = "false"
     # Return tuple (keys, file_found). file_found=True whenever any fake keys
     # are stubbed, matching "a real .env was present" semantics.
     monkeypatch.setattr(
@@ -310,6 +314,44 @@ def test_dotenv_fallback_path_when_first_has_no_langfuse_keys(
     assert found is True
     assert keys.get("LANGFUSE_PUBLIC_KEY") == "pk-lf-from-repo-root"
     assert keys.get("LANGFUSE_SECRET_KEY") == "sk-lf-from-repo-root"
+
+
+def test_shell_host_overrides_dotenv_host(fresh_observability, monkeypatch):
+    """REGRESSION (Codex P2 round 6): runtime shell LANGFUSE_HOST overrides
+    .env default. Typical: `.env.example` → `.env` ships with US default host;
+    deployment injects `LANGFUSE_HOST=https://eu.cloud.langfuse.com` for EU.
+    Traces must go to EU, not US."""
+    monkeypatch.setenv("LANGFUSE_HOST", "https://eu.cloud.langfuse.com")
+    _patch_settings(
+        monkeypatch,
+        pub="pk-lf-valid",
+        sec="sk-lf-valid",
+        host="https://us.cloud.langfuse.com",  # stale default in .env
+        enabled=True,
+    )
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is True
+    assert os.environ["LANGFUSE_HOST"] == "https://eu.cloud.langfuse.com"
+
+
+def test_dotenv_explicit_enable_beats_leaked_shell_disable(fresh_observability, monkeypatch):
+    """REGRESSION (Codex P2 round 6): `.env` explicitly enabling Langfuse must
+    beat a stray `LANGFUSE_TRACING_ENABLED=false` leaked from another project's
+    shell. Same category of bug as the cred leak: a disable flag from outside
+    this project shouldn't silently kill observability."""
+    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "false")  # leaked from elsewhere
+    _patch_settings(
+        monkeypatch,
+        pub="pk-lf-valid",
+        sec="sk-lf-valid",
+        enabled=True,  # .env explicitly enables
+    )
+
+    active = fresh_observability.init_langfuse()
+
+    assert active is True, ".env explicit enable must beat shell-leaked disable"
 
 
 def test_is_langfuse_active_mirrors_init_result(fresh_observability, monkeypatch):
