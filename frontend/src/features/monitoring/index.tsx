@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useSearch, useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { Info } from 'lucide-react'
 import { useServices } from '@/hooks/use-services'
 import { useMetrics, useEvaluations, useDriftStatus } from '@/hooks/use-metrics'
 import {
@@ -16,11 +17,17 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Table,
   TableBody,
@@ -35,7 +42,7 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
+  Tooltip as RechartsTooltip,
   Legend,
   ResponsiveContainer,
 } from 'recharts'
@@ -197,56 +204,110 @@ export function Dashboard() {
         )}
 
         {/* Metric Cards */}
-        <div className='grid gap-4 md:grid-cols-4'>
-          <Card>
-            <CardHeader className='pb-2'>
-              <CardTitle className='text-sm font-medium text-muted-foreground'>
-                Latency (ms)
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className='text-2xl font-bold'>
-                {latest?.latency_ms?.toFixed(0) ?? '—'}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className='pb-2'>
-              <CardTitle className='text-sm font-medium text-muted-foreground'>
-                Error Rate
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className='text-2xl font-bold'>
-                {latest ? `${(latest.error_rate * 100).toFixed(1)}%` : '—'}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className='pb-2'>
-              <CardTitle className='text-sm font-medium text-muted-foreground'>
-                Quality Score
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className='text-2xl font-bold'>
-                {latest?.quality_score?.toFixed(2) ?? '—'}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className='pb-2'>
-              <CardTitle className='text-sm font-medium text-muted-foreground'>
-                Containment Rate
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className='text-2xl font-bold'>
-                {latest ? `${(latest.containment_rate * 100).toFixed(1)}%` : '—'}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        <TooltipProvider>
+          <div className='grid gap-4 md:grid-cols-4'>
+            <Card>
+              <CardHeader className='pb-2'>
+                <div className='flex items-center justify-between'>
+                  <CardTitle className='text-sm font-medium text-muted-foreground'>
+                    Latency (ms)
+                  </CardTitle>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button className='text-muted-foreground hover:text-foreground transition-colors'>
+                        <Info className='h-4 w-4' />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side='top' className='max-w-[250px]'>
+                      <p className='font-medium mb-1'>Response Time</p>
+                      <p className='text-xs text-muted-foreground'>Average time for the AI to respond to customer queries. Lower is better. Normal: 200-3000ms, Incident: 3000-8000ms</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className='text-2xl font-bold'>
+                  {latest?.latency_ms?.toFixed(0) ?? '—'}
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className='pb-2'>
+                <div className='flex items-center justify-between'>
+                  <CardTitle className='text-sm font-medium text-muted-foreground'>
+                    Error Rate
+                  </CardTitle>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button className='text-muted-foreground hover:text-foreground transition-colors'>
+                        <Info className='h-4 w-4' />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side='top' className='max-w-[250px]'>
+                      <p className='font-medium mb-1'>Failed Requests</p>
+                      <p className='text-xs text-muted-foreground'>Percentage of requests that failed (timeouts, crashes, errors). Should be &lt;3% in production. Eval runs with &gt;50% errors are marked failed.</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className='text-2xl font-bold'>
+                  {latest ? `${(latest.error_rate * 100).toFixed(1)}%` : '—'}
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className='pb-2'>
+                <div className='flex items-center justify-between'>
+                  <CardTitle className='text-sm font-medium text-muted-foreground'>
+                    Quality Score
+                  </CardTitle>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button className='text-muted-foreground hover:text-foreground transition-colors'>
+                        <Info className='h-4 w-4' />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side='top' className='max-w-[250px]'>
+                      <p className='font-medium mb-1'>AI Response Quality</p>
+                      <p className='text-xs text-muted-foreground'>Combined score from factuality (23 QA questions) and policy (13 safety tests). Drift detected when score drops below 0.7 threshold.</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className='text-2xl font-bold'>
+                  {latest?.quality_score?.toFixed(2) ?? '—'}
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className='pb-2'>
+                <div className='flex items-center justify-between'>
+                  <CardTitle className='text-sm font-medium text-muted-foreground'>
+                    Containment Rate
+                  </CardTitle>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button className='text-muted-foreground hover:text-foreground transition-colors'>
+                        <Info className='h-4 w-4' />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side='top' className='max-w-[250px]'>
+                      <p className='font-medium mb-1'>Self-Service Success</p>
+                      <p className='text-xs text-muted-foreground'>Percentage of customer issues resolved by the AI without human intervention. Higher is better. Target: 78-95%</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className='text-2xl font-bold'>
+                  {latest ? `${(latest.containment_rate * 100).toFixed(1)}%` : '—'}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        </TooltipProvider>
 
         {/* Eval History Chart */}
         {chartData.length > 0 && (
@@ -501,6 +562,7 @@ export function Dashboard() {
                         <TableCell>
                           {run.status === 'completed' && (
                             <Button
+                              type='button'
                               variant='ghost'
                               size='sm'
                               onClick={() => setSelectedRunId(selectedRunId === run.id ? null : run.id)}
@@ -730,7 +792,7 @@ export function Dashboard() {
                 <CardTitle className='text-sm font-medium'>
                   Comparison: Run #{comparison.run_a.id} vs Run #{comparison.run_b.id}
                 </CardTitle>
-                <Button variant='ghost' size='sm' onClick={() => { setCompareRunA(null); setCompareRunB(null) }}>
+                <Button type='button' variant='ghost' size='sm' onClick={() => { setCompareRunA(null); setCompareRunB(null) }}>
                   Clear
                 </Button>
               </div>
