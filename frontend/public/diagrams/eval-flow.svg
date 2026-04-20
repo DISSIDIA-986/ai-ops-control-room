@@ -22,9 +22,9 @@
 <polygon points="500,371 610,415 500,459 390,415" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5" filter="url(#sh)"/>
 <text x="500" y="415" class="t-node">Quick Mode?</text>
 <rect x="130" y="392" width="180" height="46" rx="10" ry="10" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" filter="url(#sh)"/>
-<text x="220" y="415" class="t-node">Sample 5 Q&amp;A</text>
+<text x="220" y="415" class="t-node">Quick 7 Q&amp;A</text>
 <rect x="690" y="392" width="180" height="46" rx="10" ry="10" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" filter="url(#sh)"/>
-<text x="780" y="415" class="t-node">All 18 Q&amp;A</text>
+<text x="780" y="415" class="t-node">All 36 Q&amp;A</text>
 <rect x="360" y="497" width="280" height="56" rx="10" ry="10" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" filter="url(#sh)"/>
 <text x="500" y="515" class="t-node">Generate LLM Responses</text>
 <text x="500" y="535" class="t-small">cache hit &#10142; skip Ollama; miss &#10142; retry &#215;2</text>
@@ -36,10 +36,10 @@
 <text x="180" y="832" class="t-node">Answer Relevancy</text>
 <text x="180" y="851" class="t-small">DeepSeek</text>
 <rect x="380" y="810" width="240" height="60" rx="10" ry="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5" filter="url(#sh)"/>
-<text x="500" y="832" class="t-node">Faithfulness</text>
+<text x="500" y="832" class="t-node">Factuality</text>
 <text x="500" y="851" class="t-small">DeepSeek</text>
 <rect x="700" y="810" width="240" height="60" rx="10" ry="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5" filter="url(#sh)"/>
-<text x="820" y="832" class="t-node">Helpfulness</text>
+<text x="820" y="832" class="t-node">Policy Adherence</text>
 <text x="820" y="851" class="t-small">G-Eval &#8226; DeepSeek</text>
 <rect x="370" y="922" width="260" height="46" rx="10" ry="10" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" filter="url(#sh)"/>
 <text x="500" y="945" class="t-node">Collect Scores &#8594; Avg</text>

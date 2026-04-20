@@ -31,7 +31,7 @@ const DIAGRAMS: Record<DiagramKey, { src: string; title: string; caption: string
   eval: {
     src: '/diagrams/eval-flow.svg',
     title: 'Evaluation Pipeline',
-    caption: 'Golden QA → Local LLM → Async DeepSeek judges (Relevancy / Faithfulness / Helpfulness) → Drift detection.',
+    caption: 'Golden QA → Local LLM → Async DeepSeek judges (Relevancy / Factuality / Policy Adherence) → Drift detection.',
   },
 }
 
@@ -175,7 +175,7 @@ export function Overview() {
           <h2 className='text-2xl font-bold mb-2'>Evaluation pipeline</h2>
           <p className='text-sm text-muted-foreground mb-6 max-w-3xl'>
             Six steps from a click to a drift verdict. Three judges run in parallel via DeepEval's async
-            runner (10 concurrent), so a Quick Eval (5 Q&A) finishes in ~15–30s and a Full Eval (18 Q&A)
+            runner (10 concurrent), so a Quick Eval (7 Q&A) finishes in ~15–30s and a Full Eval (36 Q&A)
             in ~60–90s.
           </p>
           <DiagramCard diagram={DIAGRAMS.eval} />
@@ -211,7 +211,7 @@ export function Overview() {
               <div>
                 <h3 className='text-xl font-bold'>See it run live</h3>
                 <p className='text-sm text-muted-foreground mt-1'>
-                  Kicks off a Quick Eval (5 pre-cached Q&A). Expected completion ≤ 30s.
+                  Kicks off a Quick Eval (7 pre-cached Q&A). Expected completion ≤ 30s.
                 </p>
               </div>
               <Button size='lg' onClick={runQuickEval} className='gap-2 animate-pulse'>
