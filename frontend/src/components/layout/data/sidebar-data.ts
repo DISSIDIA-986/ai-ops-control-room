@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ShieldCheck,
   Command,
+  Activity,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -49,6 +50,17 @@ export const sidebarData: SidebarData = {
           title: 'Governance',
           url: '/governance',
           icon: ShieldCheck,
+        },
+      ],
+    },
+    {
+      title: 'External',
+      items: [
+        {
+          title: 'Langfuse (需要登录)',
+          url: 'https://us.cloud.langfuse.com/project/cmo3eoqdf00q2ad065c0qzh5s',
+          icon: Activity,
+          external: true,
         },
       ],
     },
