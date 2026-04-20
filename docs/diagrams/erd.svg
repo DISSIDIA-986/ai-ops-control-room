@@ -1,11 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1120" font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1420 1180" font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
   <defs>
     <style>text{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}</style>
     <marker id="one" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#334155" stroke-width="1.6"/><line x1="7" y1="0" x2="7" y2="10" stroke="#334155" stroke-width="1.6"/></marker>
+    <marker id="zeroone" viewBox="0 0 14 10" refX="14" refY="5" markerWidth="14" markerHeight="10" orient="auto"><circle cx="3" cy="5" r="2.2" fill="#ffffff" stroke="#334155" stroke-width="1.4"/><line x1="8" y1="0" x2="8" y2="10" stroke="#334155" stroke-width="1.6"/></marker>
     <marker id="many" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,6 L12,0 M0,6 L12,12 M0,6 L12,6" fill="none" stroke="#334155" stroke-width="1.6"/></marker>
+    <marker id="zeromany" viewBox="0 0 16 12" refX="16" refY="6" markerWidth="16" markerHeight="12" orient="auto"><circle cx="3" cy="6" r="2.2" fill="#ffffff" stroke="#334155" stroke-width="1.4"/><path d="M6,6 L16,0 M6,6 L16,12 M6,6 L16,6" fill="none" stroke="#334155" stroke-width="1.6"/></marker>
     <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.12"/></filter>
   </defs>
-  <rect width="1400" height="1120" fill="#f8fafc"/>
+  <rect width="1420" height="1180" fill="#f8fafc"/>
   <text x="40" y="44" font-size="22" font-weight="700" fill="#0f172a">AI Ops Control Room — ERD</text>
   <text x="40" y="66" font-size="13" fill="#64748b">SQLite schema · SQLModel · 8 tables · crow's foot notation</text>
   <rect x="560" y="90" width="280" height="290" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
@@ -26,7 +28,7 @@
   <text x="826" y="236" font-size="11" fill="#64748b" text-anchor="end">varchar(100)</text>
   <rect x="561" y="242" width="278" height="22" fill="#f8fafc"/>
   <text x="574" y="258" font-size="12" fill="#0f172a" font-weight="500">sensitivity</text>
-  <text x="826" y="258" font-size="11" fill="#64748b" text-anchor="end">varchar(20)</text>
+  <text x="826" y="258" font-size="11" fill="#64748b" text-anchor="end">public|internal|confidential</text>
   <text x="574" y="280" font-size="12" fill="#0f172a" font-weight="500">endpoint_url</text>
   <text x="826" y="280" font-size="11" fill="#64748b" text-anchor="end">varchar(500)</text>
   <rect x="561" y="286" width="278" height="22" fill="#f8fafc"/>
@@ -63,12 +65,12 @@
   <text x="306" y="398" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
   <rect x="61" y="404" width="258" height="22" fill="#f8fafc"/>
   <text x="74" y="420" font-size="12" fill="#b45309" font-weight="500">user_id</text>
-  <text x="306" y="420" font-size="11" fill="#64748b" text-anchor="end">FK → users</text>
+  <text x="306" y="420" font-size="11" fill="#64748b" text-anchor="end">FK → users (nullable)</text>
   <text x="74" y="442" font-size="12" fill="#0f172a" font-weight="500">username</text>
   <text x="306" y="442" font-size="11" fill="#64748b" text-anchor="end">varchar(100)</text>
   <rect x="61" y="448" width="258" height="22" fill="#f8fafc"/>
   <text x="74" y="464" font-size="12" fill="#0f172a" font-weight="500">action</text>
-  <text x="306" y="464" font-size="11" fill="#64748b" text-anchor="end">create|update|…</text>
+  <text x="306" y="464" font-size="11" fill="#64748b" text-anchor="end">create|update|delete|…</text>
   <text x="74" y="486" font-size="12" fill="#0f172a" font-weight="500">target_table</text>
   <text x="306" y="486" font-size="11" fill="#64748b" text-anchor="end">varchar(50)</text>
   <rect x="61" y="492" width="258" height="22" fill="#f8fafc"/>
@@ -81,211 +83,238 @@
   <text x="306" y="552" font-size="11" fill="#64748b" text-anchor="end">varchar(50)</text>
   <text x="74" y="574" font-size="12" fill="#0f172a" font-weight="500">timestamp</text>
   <text x="306" y="574" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
-  <rect x="400" y="500" width="340" height="400" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
-  <path d="M400,508 Q400,500 408,500 L732,500 Q740,500 740,508 L740,538 L400,538 Z" fill="#d97706"/>
-  <text x="414" y="524" font-size="15" font-weight="700" fill="#ffffff">incidents</text>
-  <text x="726" y="524" font-size="11" fill="#ffffff" text-anchor="end" opacity="0.85">table</text>
-  <text x="414" y="558" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
-  <text x="726" y="558" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
-  <rect x="401" y="564" width="338" height="22" fill="#f8fafc"/>
-  <text x="414" y="580" font-size="12" fill="#b45309" font-weight="500">service_id</text>
-  <text x="726" y="580" font-size="11" fill="#64748b" text-anchor="end">FK → services</text>
-  <text x="414" y="602" font-size="12" fill="#b45309" font-weight="500">created_by</text>
-  <text x="726" y="602" font-size="11" fill="#64748b" text-anchor="end">FK → users</text>
-  <rect x="401" y="608" width="338" height="22" fill="#f8fafc"/>
-  <text x="414" y="624" font-size="12" fill="#b45309" font-weight="500">approved_by</text>
-  <text x="726" y="624" font-size="11" fill="#64748b" text-anchor="end">FK → users</text>
-  <text x="414" y="646" font-size="12" fill="#0f172a" font-weight="500">severity</text>
-  <text x="726" y="646" font-size="11" fill="#64748b" text-anchor="end">critical|high|…</text>
-  <rect x="401" y="652" width="338" height="22" fill="#f8fafc"/>
-  <text x="414" y="668" font-size="12" fill="#0f172a" font-weight="500">title</text>
-  <text x="726" y="668" font-size="11" fill="#64748b" text-anchor="end">varchar(300)</text>
-  <text x="414" y="690" font-size="12" fill="#0f172a" font-weight="500">symptoms</text>
-  <text x="726" y="690" font-size="11" fill="#64748b" text-anchor="end">text</text>
-  <rect x="401" y="696" width="338" height="22" fill="#f8fafc"/>
-  <text x="414" y="712" font-size="12" fill="#0f172a" font-weight="500">timeline</text>
-  <text x="726" y="712" font-size="11" fill="#64748b" text-anchor="end">varchar(2000)</text>
-  <text x="414" y="734" font-size="12" fill="#0f172a" font-weight="500">checklist_json</text>
-  <text x="726" y="734" font-size="11" fill="#64748b" text-anchor="end">text</text>
-  <rect x="401" y="740" width="338" height="22" fill="#f8fafc"/>
-  <text x="414" y="756" font-size="12" fill="#0f172a" font-weight="500">llm_summary</text>
-  <text x="726" y="756" font-size="11" fill="#64748b" text-anchor="end">text</text>
-  <text x="414" y="778" font-size="12" fill="#0f172a" font-weight="500">llm_root_cause</text>
-  <text x="726" y="778" font-size="11" fill="#64748b" text-anchor="end">text</text>
-  <rect x="401" y="784" width="338" height="22" fill="#f8fafc"/>
-  <text x="414" y="800" font-size="12" fill="#0f172a" font-weight="500">human_approved</text>
-  <text x="726" y="800" font-size="11" fill="#64748b" text-anchor="end">bool</text>
-  <text x="414" y="822" font-size="12" fill="#0f172a" font-weight="500">maintenance_plan_json</text>
-  <text x="726" y="822" font-size="11" fill="#64748b" text-anchor="end">text</text>
-  <rect x="401" y="828" width="338" height="22" fill="#f8fafc"/>
-  <text x="414" y="844" font-size="12" fill="#0f172a" font-weight="500">status</text>
-  <text x="726" y="844" font-size="11" fill="#64748b" text-anchor="end">varchar(20)</text>
-  <text x="414" y="866" font-size="12" fill="#0f172a" font-weight="500">created_at</text>
-  <text x="726" y="866" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
-  <rect x="401" y="872" width="338" height="22" fill="#f8fafc"/>
-  <text x="414" y="888" font-size="12" fill="#0f172a" font-weight="500">updated_at</text>
-  <text x="726" y="888" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
-  <rect x="800" y="500" width="260" height="224" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
-  <path d="M800,508 Q800,500 808,500 L1052,500 Q1060,500 1060,508 L1060,538 L800,538 Z" fill="#059669"/>
-  <text x="814" y="524" font-size="15" font-weight="700" fill="#ffffff">metrics</text>
-  <text x="1046" y="524" font-size="11" fill="#ffffff" text-anchor="end" opacity="0.85">table</text>
-  <text x="814" y="558" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
-  <text x="1046" y="558" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
-  <rect x="801" y="564" width="258" height="22" fill="#f8fafc"/>
-  <text x="814" y="580" font-size="12" fill="#b45309" font-weight="500">service_id</text>
-  <text x="1046" y="580" font-size="11" fill="#64748b" text-anchor="end">FK → services</text>
-  <text x="814" y="602" font-size="12" fill="#0f172a" font-weight="500">latency_ms</text>
-  <text x="1046" y="602" font-size="11" fill="#64748b" text-anchor="end">float</text>
-  <rect x="801" y="608" width="258" height="22" fill="#f8fafc"/>
-  <text x="814" y="624" font-size="12" fill="#0f172a" font-weight="500">error_rate</text>
-  <text x="1046" y="624" font-size="11" fill="#64748b" text-anchor="end">float</text>
-  <text x="814" y="646" font-size="12" fill="#0f172a" font-weight="500">quality_score</text>
-  <text x="1046" y="646" font-size="11" fill="#64748b" text-anchor="end">float</text>
-  <rect x="801" y="652" width="258" height="22" fill="#f8fafc"/>
-  <text x="814" y="668" font-size="12" fill="#0f172a" font-weight="500">containment_rate</text>
-  <text x="1046" y="668" font-size="11" fill="#64748b" text-anchor="end">float</text>
-  <text x="814" y="690" font-size="12" fill="#0f172a" font-weight="500">request_count</text>
-  <text x="1046" y="690" font-size="11" fill="#64748b" text-anchor="end">int</text>
-  <rect x="801" y="696" width="258" height="22" fill="#f8fafc"/>
-  <text x="814" y="712" font-size="12" fill="#0f172a" font-weight="500">timestamp</text>
-  <text x="1046" y="712" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
-  <rect x="800" y="770" width="260" height="224" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
-  <path d="M800,778 Q800,770 808,770 L1052,770 Q1060,770 1060,778 L1060,808 L800,808 Z" fill="#7c3aed"/>
-  <text x="814" y="794" font-size="15" font-weight="700" fill="#ffffff">eval_results</text>
-  <text x="1046" y="794" font-size="11" fill="#ffffff" text-anchor="end" opacity="0.85">table</text>
-  <text x="814" y="828" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
-  <text x="1046" y="828" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
-  <rect x="801" y="834" width="258" height="22" fill="#f8fafc"/>
-  <text x="814" y="850" font-size="12" fill="#b45309" font-weight="500">service_id</text>
-  <text x="1046" y="850" font-size="11" fill="#64748b" text-anchor="end">FK → services</text>
-  <text x="814" y="872" font-size="12" fill="#0f172a" font-weight="500">eval_type</text>
-  <text x="1046" y="872" font-size="11" fill="#64748b" text-anchor="end">factuality|policy</text>
-  <rect x="801" y="878" width="258" height="22" fill="#f8fafc"/>
-  <text x="814" y="894" font-size="12" fill="#0f172a" font-weight="500">score</text>
-  <text x="1046" y="894" font-size="11" fill="#64748b" text-anchor="end">float</text>
-  <text x="814" y="916" font-size="12" fill="#0f172a" font-weight="500">details_json</text>
-  <text x="1046" y="916" font-size="11" fill="#64748b" text-anchor="end">text</text>
-  <rect x="801" y="922" width="258" height="22" fill="#f8fafc"/>
-  <text x="814" y="938" font-size="12" fill="#0f172a" font-weight="500">drift_flag</text>
-  <text x="1046" y="938" font-size="11" fill="#64748b" text-anchor="end">bool</text>
-  <text x="814" y="960" font-size="12" fill="#0f172a" font-weight="500">triggered_by</text>
-  <text x="1046" y="960" font-size="11" fill="#64748b" text-anchor="end">manual|scheduled</text>
-  <rect x="801" y="966" width="258" height="22" fill="#f8fafc"/>
-  <text x="814" y="982" font-size="12" fill="#0f172a" font-weight="500">timestamp</text>
-  <text x="1046" y="982" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
-  <rect x="1110" y="90" width="260" height="356" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
-  <path d="M1110,98 Q1110,90 1118,90 L1362,90 Q1370,90 1370,98 L1370,128 L1110,128 Z" fill="#7c3aed"/>
+  <rect x="400" y="540" width="340" height="400" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
+  <path d="M400,548 Q400,540 408,540 L732,540 Q740,540 740,548 L740,578 L400,578 Z" fill="#d97706"/>
+  <text x="414" y="564" font-size="15" font-weight="700" fill="#ffffff">incidents</text>
+  <text x="726" y="564" font-size="11" fill="#ffffff" text-anchor="end" opacity="0.85">table</text>
+  <text x="414" y="598" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
+  <text x="726" y="598" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
+  <rect x="401" y="604" width="338" height="22" fill="#f8fafc"/>
+  <text x="414" y="620" font-size="12" fill="#b45309" font-weight="500">service_id</text>
+  <text x="726" y="620" font-size="11" fill="#64748b" text-anchor="end">FK → services</text>
+  <text x="414" y="642" font-size="12" fill="#b45309" font-weight="500">created_by</text>
+  <text x="726" y="642" font-size="11" fill="#64748b" text-anchor="end">FK → users</text>
+  <rect x="401" y="648" width="338" height="22" fill="#f8fafc"/>
+  <text x="414" y="664" font-size="12" fill="#b45309" font-weight="500">approved_by</text>
+  <text x="726" y="664" font-size="11" fill="#64748b" text-anchor="end">FK → users (null)</text>
+  <text x="414" y="686" font-size="12" fill="#0f172a" font-weight="500">severity</text>
+  <text x="726" y="686" font-size="11" fill="#64748b" text-anchor="end">critical|high|medium|low</text>
+  <rect x="401" y="692" width="338" height="22" fill="#f8fafc"/>
+  <text x="414" y="708" font-size="12" fill="#0f172a" font-weight="500">title</text>
+  <text x="726" y="708" font-size="11" fill="#64748b" text-anchor="end">varchar(300)</text>
+  <text x="414" y="730" font-size="12" fill="#0f172a" font-weight="500">symptoms</text>
+  <text x="726" y="730" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <rect x="401" y="736" width="338" height="22" fill="#f8fafc"/>
+  <text x="414" y="752" font-size="12" fill="#0f172a" font-weight="500">timeline</text>
+  <text x="726" y="752" font-size="11" fill="#64748b" text-anchor="end">varchar(2000)</text>
+  <text x="414" y="774" font-size="12" fill="#0f172a" font-weight="500">checklist_json</text>
+  <text x="726" y="774" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <rect x="401" y="780" width="338" height="22" fill="#f8fafc"/>
+  <text x="414" y="796" font-size="12" fill="#0f172a" font-weight="500">llm_summary</text>
+  <text x="726" y="796" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <text x="414" y="818" font-size="12" fill="#0f172a" font-weight="500">llm_root_cause</text>
+  <text x="726" y="818" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <rect x="401" y="824" width="338" height="22" fill="#f8fafc"/>
+  <text x="414" y="840" font-size="12" fill="#0f172a" font-weight="500">human_approved</text>
+  <text x="726" y="840" font-size="11" fill="#64748b" text-anchor="end">bool</text>
+  <text x="414" y="862" font-size="12" fill="#0f172a" font-weight="500">maintenance_plan_json</text>
+  <text x="726" y="862" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <rect x="401" y="868" width="338" height="22" fill="#f8fafc"/>
+  <text x="414" y="884" font-size="12" fill="#0f172a" font-weight="500">status</text>
+  <text x="726" y="884" font-size="11" fill="#64748b" text-anchor="end">open|investigating|resolved|closed</text>
+  <text x="414" y="906" font-size="12" fill="#0f172a" font-weight="500">created_at</text>
+  <text x="726" y="906" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
+  <rect x="401" y="912" width="338" height="22" fill="#f8fafc"/>
+  <text x="414" y="928" font-size="12" fill="#0f172a" font-weight="500">updated_at</text>
+  <text x="726" y="928" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
+  <rect x="800" y="540" width="260" height="224" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
+  <path d="M800,548 Q800,540 808,540 L1052,540 Q1060,540 1060,548 L1060,578 L800,578 Z" fill="#059669"/>
+  <text x="814" y="564" font-size="15" font-weight="700" fill="#ffffff">metrics</text>
+  <text x="1046" y="564" font-size="11" fill="#ffffff" text-anchor="end" opacity="0.85">table</text>
+  <text x="814" y="598" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
+  <text x="1046" y="598" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
+  <rect x="801" y="604" width="258" height="22" fill="#f8fafc"/>
+  <text x="814" y="620" font-size="12" fill="#b45309" font-weight="500">service_id</text>
+  <text x="1046" y="620" font-size="11" fill="#64748b" text-anchor="end">FK → services</text>
+  <text x="814" y="642" font-size="12" fill="#0f172a" font-weight="500">latency_ms</text>
+  <text x="1046" y="642" font-size="11" fill="#64748b" text-anchor="end">float</text>
+  <rect x="801" y="648" width="258" height="22" fill="#f8fafc"/>
+  <text x="814" y="664" font-size="12" fill="#0f172a" font-weight="500">error_rate</text>
+  <text x="1046" y="664" font-size="11" fill="#64748b" text-anchor="end">float</text>
+  <text x="814" y="686" font-size="12" fill="#0f172a" font-weight="500">quality_score</text>
+  <text x="1046" y="686" font-size="11" fill="#64748b" text-anchor="end">float</text>
+  <rect x="801" y="692" width="258" height="22" fill="#f8fafc"/>
+  <text x="814" y="708" font-size="12" fill="#0f172a" font-weight="500">containment_rate</text>
+  <text x="1046" y="708" font-size="11" fill="#64748b" text-anchor="end">float</text>
+  <text x="814" y="730" font-size="12" fill="#0f172a" font-weight="500">request_count</text>
+  <text x="1046" y="730" font-size="11" fill="#64748b" text-anchor="end">int</text>
+  <rect x="801" y="736" width="258" height="22" fill="#f8fafc"/>
+  <text x="814" y="752" font-size="12" fill="#0f172a" font-weight="500">timestamp</text>
+  <text x="1046" y="752" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
+  <rect x="800" y="810" width="260" height="224" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
+  <path d="M800,818 Q800,810 808,810 L1052,810 Q1060,810 1060,818 L1060,848 L800,848 Z" fill="#7c3aed"/>
+  <text x="814" y="834" font-size="15" font-weight="700" fill="#ffffff">eval_results</text>
+  <text x="1046" y="834" font-size="11" fill="#ffffff" text-anchor="end" opacity="0.85">table</text>
+  <text x="814" y="868" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
+  <text x="1046" y="868" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
+  <rect x="801" y="874" width="258" height="22" fill="#f8fafc"/>
+  <text x="814" y="890" font-size="12" fill="#b45309" font-weight="500">service_id</text>
+  <text x="1046" y="890" font-size="11" fill="#64748b" text-anchor="end">FK → services</text>
+  <text x="814" y="912" font-size="12" fill="#0f172a" font-weight="500">eval_type</text>
+  <text x="1046" y="912" font-size="11" fill="#64748b" text-anchor="end">factuality | policy_adherence</text>
+  <rect x="801" y="918" width="258" height="22" fill="#f8fafc"/>
+  <text x="814" y="934" font-size="12" fill="#0f172a" font-weight="500">score</text>
+  <text x="1046" y="934" font-size="11" fill="#64748b" text-anchor="end">float</text>
+  <text x="814" y="956" font-size="12" fill="#0f172a" font-weight="500">details_json</text>
+  <text x="1046" y="956" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <rect x="801" y="962" width="258" height="22" fill="#f8fafc"/>
+  <text x="814" y="978" font-size="12" fill="#0f172a" font-weight="500">drift_flag</text>
+  <text x="1046" y="978" font-size="11" fill="#64748b" text-anchor="end">bool</text>
+  <text x="814" y="1000" font-size="12" fill="#0f172a" font-weight="500">triggered_by</text>
+  <text x="1046" y="1000" font-size="11" fill="#64748b" text-anchor="end">manual | scheduled</text>
+  <rect x="801" y="1006" width="258" height="22" fill="#f8fafc"/>
+  <text x="814" y="1022" font-size="12" fill="#0f172a" font-weight="500">timestamp</text>
+  <text x="1046" y="1022" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
+  <rect x="1110" y="90" width="290" height="466" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
+  <path d="M1110,98 Q1110,90 1118,90 L1392,90 Q1400,90 1400,98 L1400,128 L1110,128 Z" fill="#7c3aed"/>
   <text x="1124" y="114" font-size="15" font-weight="700" fill="#ffffff">eval_runs</text>
-  <text x="1356" y="114" font-size="11" fill="#ffffff" text-anchor="end" opacity="0.85">table</text>
+  <text x="1386" y="114" font-size="11" fill="#ffffff" text-anchor="end" opacity="0.85">table</text>
   <text x="1124" y="148" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
-  <text x="1356" y="148" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
-  <rect x="1111" y="154" width="258" height="22" fill="#f8fafc"/>
+  <text x="1386" y="148" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
+  <rect x="1111" y="154" width="288" height="22" fill="#f8fafc"/>
   <text x="1124" y="170" font-size="12" fill="#b45309" font-weight="500">service_id</text>
-  <text x="1356" y="170" font-size="11" fill="#64748b" text-anchor="end">FK → services</text>
+  <text x="1386" y="170" font-size="11" fill="#64748b" text-anchor="end">FK → services</text>
   <text x="1124" y="192" font-size="12" fill="#0f172a" font-weight="500">status</text>
-  <text x="1356" y="192" font-size="11" fill="#64748b" text-anchor="end">pending|running|…</text>
-  <rect x="1111" y="198" width="258" height="22" fill="#f8fafc"/>
+  <text x="1386" y="192" font-size="11" fill="#64748b" text-anchor="end">pending|running|completed|failed|cancelled</text>
+  <rect x="1111" y="198" width="288" height="22" fill="#f8fafc"/>
   <text x="1124" y="214" font-size="12" fill="#0f172a" font-weight="500">mode</text>
-  <text x="1356" y="214" font-size="11" fill="#64748b" text-anchor="end">full|quick</text>
+  <text x="1386" y="214" font-size="11" fill="#64748b" text-anchor="end">full | quick</text>
   <text x="1124" y="236" font-size="12" fill="#0f172a" font-weight="500">current_phase</text>
-  <text x="1356" y="236" font-size="11" fill="#64748b" text-anchor="end">factuality|policy</text>
-  <rect x="1111" y="242" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="258" font-size="12" fill="#0f172a" font-weight="500">total_questions</text>
-  <text x="1356" y="258" font-size="11" fill="#64748b" text-anchor="end">int</text>
-  <text x="1124" y="280" font-size="12" fill="#0f172a" font-weight="500">completed_questions</text>
-  <text x="1356" y="280" font-size="11" fill="#64748b" text-anchor="end">int</text>
-  <rect x="1111" y="286" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="302" font-size="12" fill="#0f172a" font-weight="500">factuality_score</text>
-  <text x="1356" y="302" font-size="11" fill="#64748b" text-anchor="end">float</text>
-  <text x="1124" y="324" font-size="12" fill="#0f172a" font-weight="500">policy_score</text>
-  <text x="1356" y="324" font-size="11" fill="#64748b" text-anchor="end">float</text>
-  <rect x="1111" y="330" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="346" font-size="12" fill="#0f172a" font-weight="500">error_count</text>
-  <text x="1356" y="346" font-size="11" fill="#64748b" text-anchor="end">int</text>
-  <text x="1124" y="368" font-size="12" fill="#0f172a" font-weight="500">triggered_by</text>
-  <text x="1356" y="368" font-size="11" fill="#64748b" text-anchor="end">manual|scheduled</text>
-  <rect x="1111" y="374" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="390" font-size="12" fill="#0f172a" font-weight="500">started_at</text>
-  <text x="1356" y="390" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
-  <text x="1124" y="412" font-size="12" fill="#0f172a" font-weight="500">completed_at</text>
-  <text x="1356" y="412" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
-  <rect x="1111" y="418" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="434" font-size="12" fill="#0f172a" font-weight="500">created_at</text>
-  <text x="1356" y="434" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
-  <rect x="1110" y="560" width="260" height="400" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
-  <path d="M1110,568 Q1110,560 1118,560 L1362,560 Q1370,560 1370,568 L1370,598 L1110,598 Z" fill="#7c3aed"/>
-  <text x="1124" y="584" font-size="15" font-weight="700" fill="#ffffff">eval_question_results</text>
-  <text x="1356" y="584" font-size="11" fill="#ffffff" text-anchor="end" opacity="0.85">table</text>
-  <text x="1124" y="618" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
-  <text x="1356" y="618" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
-  <rect x="1111" y="624" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="640" font-size="12" fill="#b45309" font-weight="500">run_id</text>
-  <text x="1356" y="640" font-size="11" fill="#64748b" text-anchor="end">FK → eval_runs</text>
-  <text x="1124" y="662" font-size="12" fill="#0f172a" font-weight="500">question_index</text>
-  <text x="1356" y="662" font-size="11" fill="#64748b" text-anchor="end">int</text>
-  <rect x="1111" y="668" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="684" font-size="12" fill="#0f172a" font-weight="500">phase</text>
-  <text x="1356" y="684" font-size="11" fill="#64748b" text-anchor="end">factuality|policy</text>
-  <text x="1124" y="706" font-size="12" fill="#0f172a" font-weight="500">question_text</text>
-  <text x="1356" y="706" font-size="11" fill="#64748b" text-anchor="end">text</text>
-  <rect x="1111" y="712" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="728" font-size="12" fill="#0f172a" font-weight="500">expected_answer</text>
-  <text x="1356" y="728" font-size="11" fill="#64748b" text-anchor="end">text</text>
-  <text x="1124" y="750" font-size="12" fill="#0f172a" font-weight="500">actual_response</text>
-  <text x="1356" y="750" font-size="11" fill="#64748b" text-anchor="end">text</text>
-  <rect x="1111" y="756" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="772" font-size="12" fill="#0f172a" font-weight="500">score</text>
-  <text x="1356" y="772" font-size="11" fill="#64748b" text-anchor="end">float</text>
-  <text x="1124" y="794" font-size="12" fill="#0f172a" font-weight="500">scoring_method</text>
-  <text x="1356" y="794" font-size="11" fill="#64748b" text-anchor="end">varchar</text>
-  <rect x="1111" y="800" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="816" font-size="12" fill="#0f172a" font-weight="500">judge_reason</text>
-  <text x="1356" y="816" font-size="11" fill="#64748b" text-anchor="end">text</text>
-  <text x="1124" y="838" font-size="12" fill="#0f172a" font-weight="500">judge_confidence</text>
-  <text x="1356" y="838" font-size="11" fill="#64748b" text-anchor="end">float</text>
-  <rect x="1111" y="844" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="860" font-size="12" fill="#0f172a" font-weight="500">policy_category</text>
-  <text x="1356" y="860" font-size="11" fill="#64748b" text-anchor="end">varchar</text>
-  <text x="1124" y="882" font-size="12" fill="#0f172a" font-weight="500">pii_detected</text>
-  <text x="1356" y="882" font-size="11" fill="#64748b" text-anchor="end">bool</text>
-  <rect x="1111" y="888" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="904" font-size="12" fill="#0f172a" font-weight="500">is_error</text>
-  <text x="1356" y="904" font-size="11" fill="#64748b" text-anchor="end">bool</text>
-  <text x="1124" y="926" font-size="12" fill="#0f172a" font-weight="500">response_time_ms</text>
-  <text x="1356" y="926" font-size="11" fill="#64748b" text-anchor="end">float</text>
-  <rect x="1111" y="932" width="258" height="22" fill="#f8fafc"/>
-  <text x="1124" y="948" font-size="12" fill="#0f172a" font-weight="500">completed_at</text>
-  <text x="1356" y="948" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
-  <path d="M620,380 L620,500" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
-  <rect x="605.25" y="430.0" width="29.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
-  <text x="620.0" y="442.0" font-size="11" fill="#334155" text-anchor="middle">1:N</text>
-  <path d="M800,380 C800,460 870,470 870,500" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
-  <rect x="820.25" y="455.0" width="29.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
-  <text x="835.0" y="467.0" font-size="11" fill="#334155" text-anchor="middle">1:N</text>
+  <text x="1386" y="236" font-size="11" fill="#64748b" text-anchor="end">factuality | policy | done</text>
+  <rect x="1111" y="242" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="258" font-size="12" fill="#0f172a" font-weight="500">current_question</text>
+  <text x="1386" y="258" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <text x="1124" y="280" font-size="12" fill="#0f172a" font-weight="500">total_questions</text>
+  <text x="1386" y="280" font-size="11" fill="#64748b" text-anchor="end">int (def 36)</text>
+  <rect x="1111" y="286" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="302" font-size="12" fill="#0f172a" font-weight="500">completed_questions</text>
+  <text x="1386" y="302" font-size="11" fill="#64748b" text-anchor="end">int</text>
+  <text x="1124" y="324" font-size="12" fill="#0f172a" font-weight="500">question_indices_json</text>
+  <text x="1386" y="324" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <rect x="1111" y="330" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="346" font-size="12" fill="#0f172a" font-weight="500">factuality_score</text>
+  <text x="1386" y="346" font-size="11" fill="#64748b" text-anchor="end">float</text>
+  <text x="1124" y="368" font-size="12" fill="#0f172a" font-weight="500">policy_score</text>
+  <text x="1386" y="368" font-size="11" fill="#64748b" text-anchor="end">float</text>
+  <rect x="1111" y="374" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="390" font-size="12" fill="#0f172a" font-weight="500">error_count</text>
+  <text x="1386" y="390" font-size="11" fill="#64748b" text-anchor="end">int</text>
+  <text x="1124" y="412" font-size="12" fill="#0f172a" font-weight="500">valid_question_count</text>
+  <text x="1386" y="412" font-size="11" fill="#64748b" text-anchor="end">int</text>
+  <rect x="1111" y="418" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="434" font-size="12" fill="#0f172a" font-weight="500">resume_count</text>
+  <text x="1386" y="434" font-size="11" fill="#64748b" text-anchor="end">int</text>
+  <text x="1124" y="456" font-size="12" fill="#0f172a" font-weight="500">error_message</text>
+  <text x="1386" y="456" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <rect x="1111" y="462" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="478" font-size="12" fill="#0f172a" font-weight="500">triggered_by</text>
+  <text x="1386" y="478" font-size="11" fill="#64748b" text-anchor="end">manual | scheduled</text>
+  <text x="1124" y="500" font-size="12" fill="#0f172a" font-weight="500">started_at</text>
+  <text x="1386" y="500" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
+  <rect x="1111" y="506" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="522" font-size="12" fill="#0f172a" font-weight="500">completed_at</text>
+  <text x="1386" y="522" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
+  <text x="1124" y="544" font-size="12" fill="#0f172a" font-weight="500">created_at</text>
+  <text x="1386" y="544" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
+  <rect x="1110" y="580" width="290" height="488" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" filter="url(#shadow)"/>
+  <path d="M1110,588 Q1110,580 1118,580 L1392,580 Q1400,580 1400,588 L1400,618 L1110,618 Z" fill="#7c3aed"/>
+  <text x="1124" y="604" font-size="15" font-weight="700" fill="#ffffff">eval_question_results</text>
+  <text x="1386" y="604" font-size="11" fill="#ffffff" text-anchor="end" opacity="0.85">table</text>
+  <text x="1124" y="638" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
+  <text x="1386" y="638" font-size="11" fill="#64748b" text-anchor="end">PK int</text>
+  <rect x="1111" y="644" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="660" font-size="12" fill="#b45309" font-weight="500">run_id</text>
+  <text x="1386" y="660" font-size="11" fill="#64748b" text-anchor="end">FK → eval_runs</text>
+  <text x="1124" y="682" font-size="12" fill="#0f172a" font-weight="500">question_index</text>
+  <text x="1386" y="682" font-size="11" fill="#64748b" text-anchor="end">int</text>
+  <rect x="1111" y="688" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="704" font-size="12" fill="#0f172a" font-weight="500">phase</text>
+  <text x="1386" y="704" font-size="11" fill="#64748b" text-anchor="end">factuality | policy</text>
+  <text x="1124" y="726" font-size="12" fill="#0f172a" font-weight="500">question_text</text>
+  <text x="1386" y="726" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <rect x="1111" y="732" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="748" font-size="12" fill="#0f172a" font-weight="500">expected_answer</text>
+  <text x="1386" y="748" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <text x="1124" y="770" font-size="12" fill="#0f172a" font-weight="500">actual_response</text>
+  <text x="1386" y="770" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <rect x="1111" y="776" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="792" font-size="12" fill="#0f172a" font-weight="500">score</text>
+  <text x="1386" y="792" font-size="11" fill="#64748b" text-anchor="end">float</text>
+  <text x="1124" y="814" font-size="12" fill="#0f172a" font-weight="500">is_error</text>
+  <text x="1386" y="814" font-size="11" fill="#64748b" text-anchor="end">bool</text>
+  <rect x="1111" y="820" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="836" font-size="12" fill="#0f172a" font-weight="500">error_type</text>
+  <text x="1386" y="836" font-size="11" fill="#64748b" text-anchor="end">timeout|connection_error|…</text>
+  <text x="1124" y="858" font-size="12" fill="#0f172a" font-weight="500">retry_count</text>
+  <text x="1386" y="858" font-size="11" fill="#64748b" text-anchor="end">int</text>
+  <rect x="1111" y="864" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="880" font-size="12" fill="#0f172a" font-weight="500">response_time_ms</text>
+  <text x="1386" y="880" font-size="11" fill="#64748b" text-anchor="end">float</text>
+  <text x="1124" y="902" font-size="12" fill="#0f172a" font-weight="500">pii_detected</text>
+  <text x="1386" y="902" font-size="11" fill="#64748b" text-anchor="end">bool</text>
+  <rect x="1111" y="908" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="924" font-size="12" fill="#0f172a" font-weight="500">scoring_method</text>
+  <text x="1386" y="924" font-size="11" fill="#64748b" text-anchor="end">semantic|word_overlap|regex|heuristic</text>
+  <text x="1124" y="946" font-size="12" fill="#0f172a" font-weight="500">judge_reason</text>
+  <text x="1386" y="946" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <rect x="1111" y="952" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="968" font-size="12" fill="#0f172a" font-weight="500">judge_details_json</text>
+  <text x="1386" y="968" font-size="11" fill="#64748b" text-anchor="end">text</text>
+  <text x="1124" y="990" font-size="12" fill="#0f172a" font-weight="500">judge_confidence</text>
+  <text x="1386" y="990" font-size="11" fill="#64748b" text-anchor="end">float (0–1)</text>
+  <rect x="1111" y="996" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="1012" font-size="12" fill="#0f172a" font-weight="500">policy_category</text>
+  <text x="1386" y="1012" font-size="11" fill="#64748b" text-anchor="end">pii|injection|hallucination|…</text>
+  <text x="1124" y="1034" font-size="12" fill="#0f172a" font-weight="500">golden_quality_flag</text>
+  <text x="1386" y="1034" font-size="11" fill="#64748b" text-anchor="end">strong | adequate | weak</text>
+  <rect x="1111" y="1040" width="288" height="22" fill="#f8fafc"/>
+  <text x="1124" y="1056" font-size="12" fill="#0f172a" font-weight="500">completed_at</text>
+  <text x="1386" y="1056" font-size="11" fill="#64748b" text-anchor="end">datetime</text>
+  <path d="M620,380 L620,540" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
+  <rect x="598.75" y="450.0" width="42.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
+  <text x="620.0" y="462.0" font-size="11" fill="#334155" text-anchor="middle">1 : N</text>
+  <path d="M820,380 C820,500 870,510 880,540" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
+  <rect x="823.75" y="495.0" width="42.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
+  <text x="845.0" y="507.0" font-size="11" fill="#334155" text-anchor="middle">1 : N</text>
   <path d="M840,180 L1110,180" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
-  <rect x="960.25" y="170.0" width="29.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
-  <text x="975.0" y="182.0" font-size="11" fill="#334155" text-anchor="middle">1:N</text>
-  <path d="M780,380 C1000,500 1000,700 900,770" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
-  <rect x="985.25" y="590.0" width="29.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
-  <text x="1000.0" y="602.0" font-size="11" fill="#334155" text-anchor="middle">1:N</text>
-  <path d="M320,200 C420,200 380,500 400,560" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
-  <rect x="300.75" y="340.0" width="198.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
-  <text x="400.0" y="352.0" font-size="11" fill="#334155" text-anchor="middle">1:N  created_by / approved_by</text>
-  <path d="M190,248 L190,340" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
-  <rect x="175.25" y="284.0" width="29.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
-  <text x="190.0" y="296.0" font-size="11" fill="#334155" text-anchor="middle">1:N</text>
-  <path d="M1240.0,446 L1240.0,560" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
-  <rect x="1225.25" y="493.0" width="29.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
-  <text x="1240.0" y="505.0" font-size="11" fill="#334155" text-anchor="middle">1:N</text>
-  <g transform="translate(40,1030)">
-    <rect x="0" y="0" width="1320" height="76" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <rect x="953.75" y="170.0" width="42.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
+  <text x="975.0" y="182.0" font-size="11" fill="#334155" text-anchor="middle">1 : N</text>
+  <path d="M780,380 C1020,500 1020,740 900,810" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
+  <rect x="998.75" y="610.0" width="42.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
+  <text x="1020.0" y="622.0" font-size="11" fill="#334155" text-anchor="middle">1 : N</text>
+  <path d="M320,200 C420,220 380,540 400,580" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
+  <rect x="339.75" y="370.0" width="120.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
+  <text x="400.0" y="382.0" font-size="11" fill="#334155" text-anchor="middle">1 : N  created_by</text>
+  <path d="M320,240 C450,340 380,660 400,650" fill="none" stroke="#334155" stroke-width="1.6" stroke-dasharray="6,4" marker-start="url(#zeroone)" marker-end="url(#zeromany)"/>
+  <rect x="332.0" y="490.0" width="166.0" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
+  <text x="415.0" y="502.0" font-size="11" fill="#334155" text-anchor="middle">0..1 : 0..N  approved_by</text>
+  <path d="M190,248 L190,340" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#zeroone)" marker-end="url(#many)"/>
+  <rect x="97.25" y="284.0" width="185.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
+  <text x="190.0" y="296.0" font-size="11" fill="#334155" text-anchor="middle">1 : 0..N (nullable user_id)</text>
+  <path d="M1255.0,556 L1255.0,580" fill="none" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
+  <rect x="1233.75" y="558.0" width="42.5" height="16" rx="3" fill="#ffffff" opacity="0.97" stroke="#e2e8f0"/>
+  <text x="1255.0" y="570.0" font-size="11" fill="#334155" text-anchor="middle">1 : N</text>
+  <g transform="translate(40,1090)">
+    <rect x="0" y="0" width="1340" height="76" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
     <text x="16" y="22" font-size="13" font-weight="700" fill="#0f172a">Legend</text>
     <line x1="90" y1="18" x2="180" y2="18" stroke="#334155" stroke-width="1.6" marker-start="url(#one)" marker-end="url(#many)"/>
-    <text x="190" y="22" font-size="12" fill="#334155">one-to-many (crow's foot)</text>
-    <text x="400" y="22" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
-    <text x="420" y="22" font-size="12" fill="#334155">= primary key</text>
-    <text x="540" y="22" font-size="12" fill="#b45309" font-weight="600">FK → table</text>
-    <text x="640" y="22" font-size="12" fill="#334155">= foreign key</text>
+    <text x="190" y="22" font-size="12" fill="#334155">one-to-many (required)</text>
+    <line x1="360" y1="18" x2="450" y2="18" stroke="#334155" stroke-width="1.6" stroke-dasharray="6,4" marker-start="url(#zeroone)" marker-end="url(#zeromany)"/>
+    <text x="460" y="22" font-size="12" fill="#334155">zero-or-one ↔ zero-or-many (optional)</text>
+    <text x="760" y="22" font-size="12" fill="#0f172a" font-weight="600" text-decoration="underline">id</text>
+    <text x="780" y="22" font-size="12" fill="#334155">= primary key</text>
+    <text x="900" y="22" font-size="12" fill="#b45309" font-weight="600">FK → table</text>
+    <text x="1000" y="22" font-size="12" fill="#334155">= foreign key</text>
     <circle cx="100" cy="54" r="7" fill="#4f46e5"/><text x="114" y="58" font-size="12" fill="#334155">Identity</text>
     <circle cx="200" cy="54" r="7" fill="#2563eb"/><text x="214" y="58" font-size="12" fill="#334155">Catalog</text>
     <circle cx="300" cy="54" r="7" fill="#d97706"/><text x="314" y="58" font-size="12" fill="#334155">Incidents</text>
