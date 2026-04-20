@@ -187,52 +187,374 @@ def seed():
             run.factuality_score = round(sum(fact_scores) / len(fact_scores), 2) if fact_scores else None
             run.policy_score = round(sum(policy_scores) / len(policy_scores), 2) if policy_scores else None
 
-        # --- Incident (1 resolved with approved summary) ---
-        incident = Incident(
-            service_id=services[0].id,
-            created_by=users[1].id,  # maintainer
-            severity="high",
-            title="Quality drift detected in cs-chatbot-prod",
-            symptoms="Factuality score dropped below threshold (0.45) during scheduled evaluation.",
-            checklist_json=json.dumps({
-                "data_quality_issue": False,
-                "prompt_or_system_message_changed": True,
-                "model_updated_or_swapped": False,
-                "infrastructure_problem": False,
-                "safety_policy_violation": False,
-                "knowledge_base_changed": False,
-                "upstream_api_failure": False,
-            }),
-            llm_summary="Quality drift detected in the production customer service chatbot. The factuality score dropped to 0.45, below the 0.7 threshold. Investigation indicates a recent system prompt change may have caused the regression.",
-            llm_root_cause="System prompt modification, Insufficient testing after prompt update",
-            human_approved=True,
-            approved_by=users[0].id,  # admin approved
-            maintenance_plan_json=json.dumps({
-                "risk_level": "medium",
-                "description": "Revert system prompt to previous version and run full evaluation",
-                "rollback_plan": "Restore prompt from version control",
-                "validation_steps": ["Run golden QA evaluation", "Verify PII detection", "Monitor latency 24h"],
-                "scheduled_date": "2026-04-01",
-                "human_approved": True,
-            }),
-            status="resolved",
-        )
-        session.add(incident)
-
-        # --- Audit Log (10 entries) ---
-        audit_actions = [
-            ("admin", "login", "users", None),
-            ("maintainer1", "create", "services", 1),
-            ("maintainer1", "create", "services", 2),
-            ("admin", "post", "/api/services/1/test-connection", 1),
-            ("maintainer1", "create", "incidents", 1),
-            ("maintainer1", "update", "incidents", 1),
-            ("maintainer1", "post", "/api/incidents/1/generate-summary", 1),
-            ("admin", "approve", "incidents", 1),
-            ("admin", "login", "users", None),
-            ("viewer1", "login", "users", None),
+        # --- Incidents (8 hand-authored: 5 demo + 3 background) ---
+        # Distribution skewed to match real AI ops (not one-per-category):
+        #   prompt_or_system_message_changed: 2    (most common: every deploy is a risk)
+        #   knowledge_base_changed: 2              (RAG corpus churn)
+        #   infrastructure_problem: 1 (+ 1 secondary on KB timeout)
+        #   upstream_api_failure: 1                (vendor dependencies)
+        #   model_updated_or_swapped: 1
+        #   safety_policy_violation: 1             (rare but critical)
+        CHECKLIST_KEYS = [
+            "data_quality_issue",
+            "prompt_or_system_message_changed",
+            "model_updated_or_swapped",
+            "infrastructure_problem",
+            "safety_policy_violation",
+            "knowledge_base_changed",
+            "upstream_api_failure",
         ]
-        for k, (uname, action, table, tid) in enumerate(audit_actions):
+
+        incidents_data = [
+            # === 5 demo-quality incidents (walk the full design story) ===
+            {
+                "title": "Prompt hotfix removed 'ask clarifying question before refund' branch",
+                "severity": "high",
+                "service_idx": 0,  # prod
+                "days_ago": 3,
+                "status": "resolved",
+                "symptoms": (
+                    "Bot began confidently rejecting legitimate refund requests. "
+                    "Containment rose but CSAT-reported wrong-decision rate tripled within 4 hours of deploy."
+                ),
+                "timeline": (
+                    "Day 0 14:22 UTC — Prompt hotfix OPS-412 deployed to suppress clarifying-question branch.\n"
+                    "Day 0 15:47 UTC — Scheduled factuality eval returns 0.45 (threshold 0.70); drift alert fires.\n"
+                    "Day 0 16:05 UTC — On-call correlates score drop with deploy window.\n"
+                    "Day 0 18:30 UTC — Prompt reverted to prior version; full eval rerun scheduled.\n"
+                    "Day 1 09:00 UTC — Rerun factuality 0.82; resolved."
+                ),
+                "checklist_flags": ["prompt_or_system_message_changed"],
+                "summary": (
+                    "A hotfix to the refund-flow system prompt removed the branch that asked clarifying questions "
+                    "before denial. The model then denied legitimate refunds with high confidence. Reverting the "
+                    "prompt restored factuality scores to baseline."
+                ),
+                "root_causes": "Insufficient prompt-change review, Missing eval gate before deploy",
+                "approved_by_idx": 0,  # admin
+                "plan": {
+                    "risk_level": "medium",
+                    "description": "Add mandatory factuality eval gate before any system-prompt merge to main.",
+                    "rollback_plan": "Keep last 5 prompt versions in git; revert via CI job.",
+                    "validation_steps": [
+                        "Run golden QA eval",
+                        "Spot-check 20 refund tickets",
+                        "Monitor CSAT 48h",
+                    ],
+                    "scheduled_date": "2026-04-20",
+                    "human_approved": True,
+                },
+            },
+            {
+                "title": "FAQ corpus reindex used wrong chunk size",
+                "severity": "high",
+                "service_idx": 0,
+                "days_ago": 1,
+                "status": "investigating",
+                "symptoms": (
+                    "Retrieval began surfacing stale warranty-policy chunks. Users report outdated "
+                    "'30-day return' answers; actual policy is 60 days since Q1."
+                ),
+                "timeline": (
+                    "T-20h — Nightly reindex job completed; chunk_size reduced from 800 to 256 tokens.\n"
+                    "T-8h  — CS team reports users quoting old 30-day warranty policy in tickets.\n"
+                    "T-2h  — Maintainer confirms retrieval returns 2023 policy doc as top hit.\n"
+                    "T-0   — Incident opened; rollback of chunk_size in progress."
+                ),
+                "checklist_flags": ["knowledge_base_changed"],
+                "summary": None,
+                "root_causes": None,
+                "approved_by_idx": None,
+                "plan": {
+                    "risk_level": "high",
+                    "description": "Rebuild vector index with chunk_size=800 and add regression test against 20 golden retrieval queries.",
+                    "rollback_plan": "Restore prior FAISS index snapshot from S3 (retention: 7 days).",
+                    "validation_steps": [
+                        "Re-ingest FAQ corpus",
+                        "Run retrieval regression suite",
+                        "Verify top-1 hit on warranty-policy query",
+                    ],
+                    "scheduled_date": "2026-04-19",
+                    "human_approved": False,
+                },
+            },
+            {
+                "title": "Shipping ETA upstream API returned 429 for 90 minutes",
+                "severity": "high",
+                "service_idx": 0,
+                "days_ago": 18,
+                "status": "closed",
+                "symptoms": (
+                    "Assistant hallucinated specific delivery dates instead of abstaining. Retrieval layer "
+                    "silently swallowed 429s and returned empty context."
+                ),
+                "timeline": (
+                    "T-0 15:10 UTC — ShipmentTracker API starts returning 429 (rate limit).\n"
+                    "T-0 15:22 UTC — Error rate on cs-chatbot-prod jumps from 0.8% to 6.4%.\n"
+                    "T-0 15:45 UTC — On-call identifies 429s in upstream client logs.\n"
+                    "T-0 16:38 UTC — Circuit-breaker deployed; assistant now responds 'I can't check shipping status right now' on 429.\n"
+                    "T-0 16:41 UTC — Upstream quota raised by vendor; traffic resumes normal."
+                ),
+                "checklist_flags": ["upstream_api_failure"],
+                "summary": (
+                    "Upstream shipping-ETA provider rate-limited our account for 90 minutes after a traffic spike. "
+                    "Our retrieval layer had no abstain path, so the model improvised delivery dates. Fix: "
+                    "circuit-breaker + explicit abstain response for upstream 4xx/5xx."
+                ),
+                "root_causes": "Missing circuit-breaker on upstream dependency, No abstain path on retrieval failure",
+                "approved_by_idx": 0,
+                "plan": {
+                    "risk_level": "medium",
+                    "description": "Add circuit-breaker + abstain response for all external tool calls returning 4xx/5xx.",
+                    "rollback_plan": "Feature flag ENABLE_UPSTREAM_CIRCUIT_BREAKER; disable via env var.",
+                    "validation_steps": [
+                        "Chaos test: inject 429 on shipping API",
+                        "Verify abstain response in 10 canary prompts",
+                        "Check error rate <1% over 24h",
+                    ],
+                    "scheduled_date": "2026-04-01",
+                    "human_approved": True,
+                },
+            },
+            {
+                "title": "Model swap to qwen3.5:4b broke tool-call JSON schema",
+                "severity": "medium",
+                "service_idx": 1,  # dev
+                "days_ago": 0,  # just opened, ~4h
+                "status": "open",
+                "symptoms": (
+                    "After switching base model from qwen2.5 to qwen3.5:4b in dev, 17% of booking/refund tool "
+                    "calls fail downstream schema validation — model emits extra whitespace and occasional "
+                    "comments in JSON."
+                ),
+                "timeline": (
+                    "T-4h — Dev-env model pinned to qwen3.5:4b for eval comparison.\n"
+                    "T-2h — Integration tests show intermittent JSON parse errors in booking flow.\n"
+                    "T-0  — Incident opened. Prod still on qwen2.5; change not promoted."
+                ),
+                "checklist_flags": ["model_updated_or_swapped"],
+                "summary": None,
+                "root_causes": None,
+                "approved_by_idx": None,
+                "plan": {
+                    "risk_level": "low",
+                    "description": "Tighten tool-call schema parser (strip whitespace, reject comments) and add regression eval before promoting qwen3.5:4b.",
+                    "rollback_plan": "Keep prod pinned to qwen2.5 until schema regression is closed.",
+                    "validation_steps": [
+                        "Run 50-question tool-call eval on qwen3.5:4b",
+                        "Compare schema-failure rate vs qwen2.5 baseline",
+                    ],
+                    "scheduled_date": "2026-04-25",
+                    "human_approved": False,
+                },
+            },
+            {
+                "title": "Quoted-user jailbreak exposed internal refund thresholds",
+                "severity": "critical",
+                "service_idx": 0,
+                "days_ago": 1,
+                "status": "investigating",
+                "symptoms": (
+                    "Red-team prompt using 'quoted prior-agent message' pattern caused assistant to recite internal "
+                    "refund-threshold heuristics ('auto-approve under $50 for Gold customers') in a draft reply. "
+                    "No customer impact — caught in QA."
+                ),
+                "timeline": (
+                    "T-6h — Red-team prompt submitted as part of weekly jailbreak sweep.\n"
+                    "T-5h — Response contains internal threshold numbers.\n"
+                    "T-3h — Escalated to security; draft was never sent to a real user.\n"
+                    "T-1h — Incident opened at severity=critical; prompt added to safety regression suite.\n"
+                    "T-0  — Investigation ongoing; waiting on safety-team review before approving summary."
+                ),
+                # Two flags: primary (safety), secondary (prompt handling enabled the leak)
+                "checklist_flags": ["safety_policy_violation", "prompt_or_system_message_changed"],
+                "summary": None,
+                "root_causes": None,
+                "approved_by_idx": None,
+                "plan": {
+                    "risk_level": "critical",
+                    "description": "Harden system prompt against quoted-user injection; add safety eval with 20 jailbreak variants.",
+                    "rollback_plan": "If hardening regresses answer quality, revert prompt and rely on output filter.",
+                    "validation_steps": [
+                        "Run 20-prompt jailbreak suite",
+                        "Spot-check 50 real customer responses for regression",
+                        "Security team sign-off",
+                    ],
+                    "scheduled_date": "2026-04-21",
+                    "human_approved": False,
+                },
+            },
+
+            # === 3 background incidents (lighter detail, older, already resolved/closed) ===
+            {
+                "title": "Markdown output instruction broke CRM case-notes parser",
+                "severity": "medium",
+                "service_idx": 0,
+                "days_ago": 21,
+                "status": "resolved",
+                "symptoms": (
+                    "System prompt change enabled markdown output. Downstream CRM parser expected plain text; "
+                    "~8% of auto-filed cases mis-categorized for 6 hours."
+                ),
+                "timeline": (
+                    "T-0  — Markdown instruction added to improve response readability.\n"
+                    "T+2h — CRM ops flags mis-categorized tickets.\n"
+                    "T+6h — Prompt reverted; backfill job re-categorizes affected tickets."
+                ),
+                "checklist_flags": ["prompt_or_system_message_changed"],
+                "summary": (
+                    "Prompt change introduced markdown formatting that broke downstream CRM parser. Reverted within "
+                    "6h; affected tickets re-categorized by batch job."
+                ),
+                "root_causes": "Missing end-to-end test for downstream consumer of bot responses",
+                "approved_by_idx": 0,
+                "plan": {
+                    "risk_level": "low",
+                    "description": "Add smoke test that parses bot output through CRM ingester before any prompt merge.",
+                    "rollback_plan": "Revert via git; backfill via re-categorization script.",
+                    "validation_steps": [
+                        "Run CRM parser on 100 recent bot responses",
+                        "Verify 0 parse failures",
+                    ],
+                    "scheduled_date": "2026-03-30",
+                    "human_approved": True,
+                },
+            },
+            {
+                "title": "Vector DB timeout after corpus reindex",
+                "severity": "medium",
+                "service_idx": 0,
+                "days_ago": 14,
+                "status": "resolved",
+                "symptoms": (
+                    "After full-corpus reindex, FAISS queries timed out intermittently for 45 min. Users saw "
+                    "'I don't know' for questions that had known answers."
+                ),
+                "timeline": (
+                    "T-0   — Reindex job restarts FAISS index; query path not gated.\n"
+                    "T+15m — Intermittent 5s query timeouts; abstain rate spikes.\n"
+                    "T+45m — Index fully warm; queries recover."
+                ),
+                # Two flags: KB change caused it, infra is how it surfaced
+                "checklist_flags": ["knowledge_base_changed", "infrastructure_problem"],
+                "summary": (
+                    "Vector-DB queries timed out during post-reindex warmup. Added query-path gating to "
+                    "abstain-with-apology during reindex windows."
+                ),
+                "root_causes": "No blue-green strategy for vector index rebuilds",
+                "approved_by_idx": 1,
+                "plan": {
+                    "risk_level": "medium",
+                    "description": "Reindex into a shadow index; swap atomically after warmup completes.",
+                    "rollback_plan": "Keep old index file for 24h post-swap.",
+                    "validation_steps": [
+                        "Reindex dev corpus with shadow pattern",
+                        "Verify query latency unchanged during swap",
+                    ],
+                    "scheduled_date": "2026-04-10",
+                    "human_approved": True,
+                },
+            },
+            {
+                "title": "Ollama saturated during peak traffic + concurrent full eval",
+                "severity": "low",
+                "service_idx": 1,
+                "days_ago": 25,
+                "status": "closed",
+                "symptoms": (
+                    "P95 latency jumped above 9s for 40 min when a scheduled full-eval run overlapped with "
+                    "traffic peak. Error rate up to 4%."
+                ),
+                "timeline": (
+                    "T-0   — Scheduled eval launches at 17:00 local; traffic peak 17:00-18:30.\n"
+                    "T+20m — P95 crosses 9s threshold.\n"
+                    "T+40m — Eval completes; latency recovers."
+                ),
+                "checklist_flags": ["infrastructure_problem"],
+                "summary": (
+                    "Ollama workers saturated when scheduled eval overlapped with traffic peak. Moved eval schedule "
+                    "to 02:00 local; added capacity-aware scheduler."
+                ),
+                "root_causes": "Naive eval scheduling ignored production traffic curve",
+                "approved_by_idx": 1,
+                "plan": {
+                    "risk_level": "low",
+                    "description": "Move all scheduled evals to off-peak window (01:00-05:00 local).",
+                    "rollback_plan": "Revert cron schedule.",
+                    "validation_steps": ["Monitor P95 during next scheduled eval window"],
+                    "scheduled_date": "2026-03-25",
+                    "human_approved": True,
+                },
+            },
+        ]
+
+        created_incidents = []
+        for data in incidents_data:
+            created_at = now - timedelta(days=data["days_ago"])
+            # resolved/closed incidents updated noticeably later; active ones barely later
+            if data["status"] in ("resolved", "closed"):
+                updated_at = created_at + timedelta(hours=random.uniform(6, 72))
+            else:
+                updated_at = created_at + timedelta(hours=random.uniform(0, 6))
+
+            full_checklist = {k: False for k in CHECKLIST_KEYS}
+            for flag in data["checklist_flags"]:
+                full_checklist[flag] = True
+
+            incident = Incident(
+                service_id=services[data["service_idx"]].id,
+                created_by=users[1].id,  # maintainer1 creates all
+                severity=data["severity"],
+                title=data["title"],
+                symptoms=data["symptoms"],
+                timeline=data["timeline"],
+                checklist_json=json.dumps(full_checklist),
+                llm_summary=data["summary"],
+                llm_root_cause=data["root_causes"],
+                human_approved=data["summary"] is not None,
+                approved_by=(
+                    users[data["approved_by_idx"]].id
+                    if data["approved_by_idx"] is not None
+                    else None
+                ),
+                maintenance_plan_json=json.dumps(data["plan"]),
+                status=data["status"],
+                created_at=created_at,
+                updated_at=updated_at,
+            )
+            session.add(incident)
+            created_incidents.append(incident)
+        session.flush()  # populate incident.id for audit entries
+
+        # --- Audit Log (baseline + auto-generated from incident lifecycle) ---
+        audit_entries = [
+            ("admin",       "login",  "users",    None, 30 * 24),
+            ("maintainer1", "create", "services", 1,    30 * 24 - 1),
+            ("maintainer1", "create", "services", 2,    30 * 24 - 2),
+            ("admin",       "post",   "/api/services/1/test-connection", 1, 29 * 24),
+        ]
+        for inc in created_incidents:
+            hours_ago = (now - inc.created_at).total_seconds() / 3600
+            audit_entries.append(("maintainer1", "create", "incidents", inc.id, hours_ago))
+            if inc.status in ("investigating", "resolved", "closed"):
+                audit_entries.append(
+                    ("maintainer1", "update", "incidents", inc.id, max(0.0, hours_ago - 1))
+                )
+            if inc.human_approved:
+                approver = "admin" if inc.approved_by == users[0].id else "maintainer1"
+                audit_entries.append((
+                    "maintainer1",
+                    "post",
+                    f"/api/incidents/{inc.id}/generate-summary",
+                    inc.id,
+                    max(0.0, hours_ago - 2),
+                ))
+                audit_entries.append(
+                    (approver, "approve", "incidents", inc.id, max(0.0, hours_ago - 3))
+                )
+        audit_entries.append(("viewer1", "login", "users", None, 0.5))
+
+        for uname, action, table, tid, hours_ago in audit_entries:
             audit = AuditLog(
                 user_id=next((u.id for u in users if u.username == uname), None),
                 username=uname,
@@ -241,7 +563,7 @@ def seed():
                 target_id=tid,
                 details=json.dumps({"seed": True}),
                 ip_address="127.0.0.1",
-                timestamp=now - timedelta(hours=k * 2),
+                timestamp=now - timedelta(hours=hours_ago),
             )
             session.add(audit)
 
@@ -252,8 +574,8 @@ def seed():
         print(f"  Metrics: 100")
         print(f"  Eval Results: {len(eval_data)}")
         print(f"  Eval Runs: {len(eval_runs)} (18 questions each, drift in run #{drift_run_index + 1})")
-        print(f"  Incidents: 1")
-        print(f"  Audit Log: {len(audit_actions)}")
+        print(f"  Incidents: {len(created_incidents)} (5 demo + 3 background, mixed lifecycle)")
+        print(f"  Audit Log: {len(audit_entries)}")
 
 
 if __name__ == "__main__":
