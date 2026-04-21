@@ -124,6 +124,11 @@ Three SVGs power the Overview page and live in `frontend/public/diagrams/` (serv
 - `system-architecture.svg` — technical view (components, frameworks, deployment)
 - `eval-flow.svg` — evaluation pipeline flowchart (generated via fireworks-tech-graph, no runtime mermaid dependency)
 
+Docs-only (not served by frontend):
+
+- [`docs/diagrams/erd.svg`](docs/diagrams/erd.svg) — SQLite schema ERD (8 tables, crow's foot notation)
+- [`docs/diagrams/eval_flow.md`](docs/diagrams/eval_flow.md) — end-to-end evaluation sequence diagram
+
 ## Documentation
 
 - `DESIGN.md` — Design system (Satoshi/DM Sans/Geist fonts, sky-600 palette, spacing)
