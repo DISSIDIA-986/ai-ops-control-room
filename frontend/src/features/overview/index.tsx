@@ -15,7 +15,7 @@ import {
 import { TechBadges } from './components/tech-badges'
 import { BusinessFlow } from './components/business-flow'
 
-type DiagramKey = 'system' | 'product' | 'eval'
+type DiagramKey = 'system' | 'product' | 'eval' | 'schema'
 
 const DIAGRAMS: Record<DiagramKey, { src: string; title: string; caption: string }> = {
   system: {
@@ -32,6 +32,11 @@ const DIAGRAMS: Record<DiagramKey, { src: string; title: string; caption: string
     src: '/diagrams/eval-flow.svg',
     title: 'Evaluation Pipeline',
     caption: 'Golden QA → Local LLM → Async DeepSeek judges (Relevancy / Factuality / Policy Adherence) → Drift detection.',
+  },
+  schema: {
+    src: '/diagrams/erd.svg',
+    title: 'Data Model (ERD)',
+    caption: '8 SQLite tables: services catalog at the hub, with incidents, metrics, and the eval pipeline hanging off it. Users and audit_log track identity and activity.',
   },
 }
 
@@ -168,6 +173,17 @@ export function Overview() {
             (recurring evals), and Langfuse (tracing with PII masking). SQLite is the single source of truth.
           </p>
           <DiagramCard diagram={DIAGRAMS.system} />
+        </section>
+
+        {/* Section 3b: Data Model */}
+        <section className='py-8'>
+          <h2 className='text-2xl font-bold mb-2'>Data model</h2>
+          <p className='text-sm text-muted-foreground mb-6 max-w-3xl'>
+            Eight SQLite tables, one source of truth. <code>services</code> is the hub: every incident,
+            metric, and eval run hangs off a service. <code>eval_runs</code> → <code>eval_question_results</code> tracks
+            per-question judge scores so Quick Eval progress streams live. <code>audit_log</code> captures every write for compliance export.
+          </p>
+          <DiagramCard diagram={DIAGRAMS.schema} />
         </section>
 
         {/* Section 4: Evaluation Pipeline */}
